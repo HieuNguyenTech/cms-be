@@ -73,6 +73,16 @@ Phụ thuộc một chiều: `modules` -> `common` -> `core` -> `config`. ESLint
 | GET | `/api/users`, `/api/users/:id` | `user:read` |
 | POST, PATCH, DELETE | `/api/users`, `/api/users/:id` | `user:manage` |
 | PUT | `/api/users/:id/roles` | `user:manage` |
+| GET | `/api/association/banners`, `/api/association/banners/:id` | công khai |
+| POST, PATCH, DELETE | `/api/association/banners`, `/api/association/banners/:id` | `association:manage` |
+| GET | `/api/association/introduction` | công khai |
+| GET | `/api/association/introduction-categories`, `/api/association/introduction-categories/:id` | công khai |
+| POST, PATCH, DELETE | `/api/association/introduction-categories`, `/api/association/introduction-categories/:id` | `association:manage` |
+| GET | `/api/blog/categories`, `/api/blog/categories/:id` | công khai |
+| POST, PATCH, DELETE | `/api/blog/categories`, `/api/blog/categories/:id` | `blog:manage` |
+| GET | `/api/blog/posts?page=&limit=&categoryId=&tag=`, `/api/blog/posts/:id`, `/api/blog/posts/by-slug/:lang/:slug` | công khai |
+| POST, PATCH, DELETE | `/api/blog/posts`, `/api/blog/posts/:id` | `blog:manage` |
+| GET | `/api/blog/manage/posts?status=`, `/api/blog/manage/posts/:id` (gồm cả bài nháp) | `blog:manage` |
 
 Response thành công: `{ "data": ..., "meta": ... }`. Lỗi: `{ "statusCode": ..., "message": ... }`.
 

@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer'
 import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator'
+import { IsOmittable } from '@app/common/validation/is-omittable.decorator'
 import { ContactStatus } from '../schemas/contact.schema'
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
@@ -14,6 +15,6 @@ export class CreateContactDto {
 }
 
 export class UpdateContactDto {
-  @IsOptional() @IsIn(Object.values(ContactStatus)) status?: ContactStatus
+  @IsOmittable() @IsIn(Object.values(ContactStatus)) status?: ContactStatus
   @Transform(trim) @IsOptional() @IsString() @MaxLength(2000) note?: string
 }

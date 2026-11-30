@@ -11,13 +11,20 @@ export class ContactService {
 
   async paginate({ page, limit }: PaginationQueryDto): Promise<Paginated<ContactDocument>> {
     const [items, total] = await Promise.all([
-      this.contactModel.find().sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).exec(),
+      this.contactModel
+        .find()
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .exec(),
       this.contactModel.countDocuments().exec()
     ])
     return new Paginated(items, total, page, limit)
   }
 
-  create(dto: CreateContactDto): Promise<ContactDocument> { return this.contactModel.create(dto) }
+  create(dto: CreateContactDto): Promise<ContactDocument> {
+    return this.contactModel.create(dto)
+  }
 
   async findById(id: string): Promise<ContactDocument> {
     const contact = await this.contactModel.findById(id).exec()

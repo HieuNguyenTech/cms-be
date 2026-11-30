@@ -9,6 +9,7 @@ export interface AppConfig {
   admin: { email?: string; password?: string }
   corsOrigins: string[]
   trustProxy: string | false
+  mediaRoot: string
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG')
@@ -47,7 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       .split(',')
       .map((origin) => origin.trim())
       .filter(Boolean),
-    trustProxy: env.TRUST_PROXY?.trim() || false
+    trustProxy: env.TRUST_PROXY?.trim() || false,
+    mediaRoot: env.MEDIA_ROOT?.trim() || 'uploads/media'
   }
 
   if (config.jwtSecret && config.jwtSecret.length < 32) {

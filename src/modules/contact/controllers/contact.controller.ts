@@ -20,21 +20,34 @@ export class ContactController {
     return ContactResponse.from(await this.contactService.create(dto))
   }
 
-  @ApiBearerAuth() @Get() @RequirePermissions(CONTACT_PERMISSIONS.Read)
+  @ApiBearerAuth()
+  @Get()
+  @RequirePermissions(CONTACT_PERMISSIONS.Read)
   async list(@Query() query: PaginationQueryDto): Promise<Paginated<ContactResponse>> {
     return (await this.contactService.paginate(query)).map(ContactResponse.from)
   }
 
-  @ApiBearerAuth() @Get(':id') @RequirePermissions(CONTACT_PERMISSIONS.Read)
+  @ApiBearerAuth()
+  @Get(':id')
+  @RequirePermissions(CONTACT_PERMISSIONS.Read)
   async get(@Param('id', ParseObjectIdPipe) id: string): Promise<ContactResponse> {
     return ContactResponse.from(await this.contactService.findById(id))
   }
 
-  @ApiBearerAuth() @Patch(':id') @RequirePermissions(CONTACT_PERMISSIONS.Manage)
-  async update(@Param('id', ParseObjectIdPipe) id: string, @Body() dto: UpdateContactDto): Promise<ContactResponse> {
+  @ApiBearerAuth()
+  @Patch(':id')
+  @RequirePermissions(CONTACT_PERMISSIONS.Manage)
+  async update(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: UpdateContactDto
+  ): Promise<ContactResponse> {
     return ContactResponse.from(await this.contactService.update(id, dto))
   }
 
-  @ApiBearerAuth() @Delete(':id') @RequirePermissions(CONTACT_PERMISSIONS.Manage)
-  delete(@Param('id', ParseObjectIdPipe) id: string): Promise<void> { return this.contactService.delete(id) }
+  @ApiBearerAuth()
+  @Delete(':id')
+  @RequirePermissions(CONTACT_PERMISSIONS.Manage)
+  delete(@Param('id', ParseObjectIdPipe) id: string): Promise<void> {
+    return this.contactService.delete(id)
+  }
 }

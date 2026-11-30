@@ -4,12 +4,15 @@ import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 import { ConfigModule } from './config/config.module'
 import { CacheModule } from './core/cache/cache.module'
 import { DatabaseModule } from './core/database/database.module'
+import { AssociationModule } from './modules/association/association.module'
 import { AuthModule } from './modules/auth/auth.module'
+import { BlogModule } from './modules/blog/blog.module'
 import { HealthModule } from './modules/health/health.module'
 import { RoleModule } from './modules/role/role.module'
 import { SeedModule } from './modules/seed/seed.module'
 import { UserModule } from './modules/user/user.module'
 import { ContactModule } from './modules/contact/contact.module'
+import { MediaModule } from './modules/media/media.module'
 
 @Module({
   imports: [
@@ -24,7 +27,10 @@ import { ContactModule } from './modules/contact/contact.module'
     RoleModule,
     UserModule,
     ContactModule,
-    SeedModule
+    AssociationModule,
+    BlogModule,
+    SeedModule,
+    MediaModule
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
 })
