@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Post, Res } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Post, Query, Res } from '@nestjs/common'
 import { ApiBearerAuth, ApiBody, ApiTags } from '@nestjs/swagger'
 import { FastifyReply } from 'fastify'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { Public } from '@app/common/decorators/public.decorator'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { MEDIA_PERMISSIONS } from '../media.permissions'
 import { UploadMediaDto } from '../dto/media.dto'
@@ -18,11 +19,16 @@ export class MediaController {
   @Post()
   @RequirePermissions(MEDIA_PERMISSIONS.Manage)
   @ApiBody({ type: UploadMediaDto })
-  async upload(@Body() dto: UploadMediaDto): Promise<MediaResponse> { return MediaResponse.from(await this.mediaService.upload(dto)) }
+  async upload(@Body() dto: UploadMediaDto): Promise<MediaResponse> {
+    return MediaResponse.from(await this.mediaService.upload(dto))
+  }
 
+  @ApiBearerAuth()
   @Get()
   @RequirePermissions(MEDIA_PERMISSIONS.Read)
-  async list(): Promise<MediaResponse[]> { return (await this.mediaService.findAll()).map(MediaResponse.from) }
+  async list(@Query() query: ListQueryDto): Promise<Paginated<MediaResponse>> {
+    return (await this.mediaService.findPage(query)).map(MediaResponse.from)
+  }
 
   @Get(':id/file')
   @Public()
@@ -40,5 +46,7 @@ export class MediaController {
   @ApiBearerAuth()
   @Delete(':id')
   @RequirePermissions(MEDIA_PERMISSIONS.Manage)
-  async remove(@Param('id', ParseObjectIdPipe) id: string): Promise<void> { return this.mediaService.remove(id) }
+  async remove(@Param('id', ParseObjectIdPipe) id: string): Promise<void> {
+    return this.mediaService.remove(id)
+  }
 }

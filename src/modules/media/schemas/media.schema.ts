@@ -16,3 +16,6 @@ export class Media {
 
 export type MediaDocument = HydratedDocument<Media>
 export const MediaSchema = SchemaFactory.createForClass(Media)
+
+// The library, newest first.
+MediaSchema.index({ createdAt: -1, _id: -1 })

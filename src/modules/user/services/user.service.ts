@@ -2,11 +2,12 @@ import { ConflictException, ForbiddenException, Injectable } from '@nestjs/commo
 import { NotFoundException, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { validate } from 'class-validator'
-import { Model } from 'mongoose'
+import { Model, Types } from 'mongoose'
 import { assertWithinOwnAccess } from '@app/common/auth/access-policy'
 import type { AuthUser } from '@app/common/auth/auth-user'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
-import { Paginated, PaginationQueryDto } from '@app/common/pagination/pagination'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { CacheService } from '@app/core/cache/cache.service'
 import { isSuperAdminRole, resolveAccess } from '../../role/services/role.access'
 import { RoleDocument } from '../../role/schemas/role.schema'
@@ -28,17 +29,9 @@ export class UserService implements OnModuleInit {
     await this.userModel.init()
   }
 
-  async paginate({ page, limit }: PaginationQueryDto): Promise<Paginated<UserDocument>> {
-    const [items, total] = await Promise.all([
-      this.userModel
-        .find()
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .exec(),
-      this.userModel.countDocuments().exec()
-    ])
-    return new Paginated(items, total, page, limit)
+  /** Newest first. */
+  findPage(query: ListQueryDto): Promise<Paginated<UserDocument>> {
+    return paginate(this.userModel, query, { searchFields: ['name', 'email'], sort: { createdAt: -1 } })
   }
 
   async findById(id: string): Promise<UserDocument> {
@@ -113,6 +106,60 @@ export class UserService implements OnModuleInit {
       .exec()
   }
 
+  /** An account with the member role only. Null when the email already has one, which stays untouched. */
+  createMemberAccount(
+    email: string,
+    name: string,
+    password: string,
+    roleId: string
+  ): Promise<UserDocument | null> {
+    return this.cache.withLock(ACCESS_CONTROL_LOCK, async () => {
+      if (await this.userModel.exists({ email: email.toLowerCase() })) return null
+      return this.insert({ email, name, password, roleIds: [roleId] })
+    })
+  }
+
+  grantMemberRole(ids: string[], roleId: string): Promise<void> {
+    return this.cache.withLock(ACCESS_CONTROL_LOCK, async () => {
+      await this.userModel
+        .updateMany({ _id: { $in: ids }, roles: { $size: 0 } }, { $set: { roles: [roleId] } })
+        .exec()
+    })
+  }
+
+  // The three below only reach accounts without any role other than the member one.
+
+  /** False when there is no such account to change. */
+  resetMemberPassword(id: string, roleId: string, password: string): Promise<boolean> {
+    return this.cache.withLock(ACCESS_CONTROL_LOCK, async () => {
+      const passwordHash = await hashPassword(password)
+      const result = await this.userModel
+        .updateOne(
+          { ...onlyMember(id, roleId), disabled: false },
+          { $set: { passwordHash }, $inc: { sessionVersion: 1 } }
+        )
+        .exec()
+      return result.matchedCount > 0
+    })
+  }
+
+  setMemberAccountDisabled(id: string, roleId: string, disabled: boolean): Promise<void> {
+    return this.cache.withLock(ACCESS_CONTROL_LOCK, async () => {
+      await this.userModel
+        .updateOne(onlyMember(id, roleId), {
+          $set: { disabled },
+          $inc: { sessionVersion: disabled ? 1 : 0 }
+        })
+        .exec()
+    })
+  }
+
+  deleteMemberAccount(id: string, roleId: string): Promise<void> {
+    return this.cache.withLock(ACCESS_CONTROL_LOCK, async () => {
+      await this.userModel.deleteOne(onlyMember(id, roleId)).exec()
+    })
+  }
+
   /** Creates the first account. Does nothing once any user exists. */
   async seedFirstUser(superAdmin: RoleDocument, credentials: { email?: string; password?: string }) {
     if (await this.userModel.exists({})) return
@@ -175,6 +222,12 @@ export class UserService implements OnModuleInit {
     if (!others) throw new ConflictException('At least one active super admin is required')
   }
 }
+
+/** Matches the account only while it holds no role besides `roleId`. */
+const onlyMember = (id: string, roleId: string) => ({
+  _id: id,
+  roles: { $not: { $elemMatch: { $ne: new Types.ObjectId(roleId) } } }
+})
 
 async function assertValidSeed(dto: CreateUserDto): Promise<void> {
   const errors = await validate(dto)

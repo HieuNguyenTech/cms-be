@@ -8,16 +8,25 @@ import { IntroductionCategory, IntroductionCategorySchema } from './schemas/intr
 import { BannerService } from './services/banner.service'
 import { IntroductionCategoryService } from './services/introduction-category.service'
 import { MediaModule } from '../media/media.module'
+import { ContentPageController } from './controllers/content-page.controller'
+import { ContentPage, ContentPageSchema } from './schemas/content-page.schema'
+import { ContentPageService } from './services/content-page.service'
 
 @Module({
   imports: [
     MediaModule,
     MongooseModule.forFeature([
       { name: Banner.name, schema: BannerSchema },
-      { name: IntroductionCategory.name, schema: IntroductionCategorySchema }
+      { name: IntroductionCategory.name, schema: IntroductionCategorySchema },
+      { name: ContentPage.name, schema: ContentPageSchema }
     ])
   ],
-  controllers: [BannerController, IntroductionController, IntroductionCategoryController],
-  providers: [BannerService, IntroductionCategoryService]
+  controllers: [
+    BannerController,
+    IntroductionController,
+    IntroductionCategoryController,
+    ContentPageController
+  ],
+  providers: [BannerService, IntroductionCategoryService, ContentPageService]
 })
 export class AssociationModule {}

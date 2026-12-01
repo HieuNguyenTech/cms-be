@@ -5,6 +5,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor'
 import { APP_CONFIG, AppConfig } from './config/app-config'
+import { APPLICATION_BODY_LIMIT } from './modules/member/member.limits'
+import { VARIETY_BODY_LIMIT } from './modules/variety/variety.limits'
 
 /** Room for a 5 MB file once encoded. */
 const UPLOAD_BODY_LIMIT = 7 * 1024 * 1024
@@ -20,7 +22,13 @@ export async function setupApp(app: NestFastifyApplication): Promise<void> {
     .getHttpAdapter()
     .getInstance()
     .addHook('onRoute', (route) => {
-      if (route.method === 'POST' && route.url === '/api/media') route.bodyLimit = UPLOAD_BODY_LIMIT
+      const isVarietySave =
+        (route.method === 'POST' && route.url === '/api/member-portal/varieties') ||
+        (route.method === 'PUT' && route.url === '/api/member-portal/varieties/:id')
+      if (isVarietySave) route.bodyLimit = VARIETY_BODY_LIMIT
+      if (route.method !== 'POST') return
+      if (route.url === '/api/media') route.bodyLimit = UPLOAD_BODY_LIMIT
+      if (route.url === '/api/members/applications') route.bodyLimit = APPLICATION_BODY_LIMIT
     })
 
   // The content security policy would block the Swagger UI, which only runs outside production.

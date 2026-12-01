@@ -1,25 +1,22 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
-import { Paginated, PaginationQueryDto } from '@app/common/pagination/pagination'
-import { CreateContactDto, UpdateContactDto } from '../dto/contact.dto'
+import { paginate } from '@app/common/pagination/paginate'
+import { Paginated } from '@app/common/pagination/pagination'
+import { ContactQueryDto, CreateContactDto, UpdateContactDto } from '../dto/contact.dto'
 import { Contact, ContactDocument } from '../schemas/contact.schema'
 
 @Injectable()
 export class ContactService {
   constructor(@InjectModel(Contact.name) private readonly contactModel: Model<Contact>) {}
 
-  async paginate({ page, limit }: PaginationQueryDto): Promise<Paginated<ContactDocument>> {
-    const [items, total] = await Promise.all([
-      this.contactModel
-        .find()
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .exec(),
-      this.contactModel.countDocuments().exec()
-    ])
-    return new Paginated(items, total, page, limit)
+  /** Newest first. */
+  findPage(query: ContactQueryDto): Promise<Paginated<ContactDocument>> {
+    return paginate(this.contactModel, query, {
+      filter: query.status ? { status: query.status } : {},
+      searchFields: ['name', 'email', 'phone', 'company', 'subject'],
+      sort: { createdAt: -1 }
+    })
   }
 
   create(dto: CreateContactDto): Promise<ContactDocument> {

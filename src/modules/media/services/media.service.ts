@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { APP_CONFIG, AppConfig } from '@app/config/app-config'
 import { UploadMediaDto } from '../dto/media.dto'
 import { Media, MediaDocument } from '../schemas/media.schema'
@@ -13,7 +15,10 @@ import { Media, MediaDocument } from '../schemas/media.schema'
 export class MediaService {
   private readonly root: string
 
-  constructor(@InjectModel(Media.name) private readonly mediaModel: Model<Media>, @Inject(APP_CONFIG) config: AppConfig) {
+  constructor(
+    @InjectModel(Media.name) private readonly mediaModel: Model<Media>,
+    @Inject(APP_CONFIG) config: AppConfig
+  ) {
     this.root = config.mediaRoot
   }
 
@@ -35,14 +40,27 @@ export class MediaService {
     const path = join(folderPath, storedName)
     await writeFile(path, content, { flag: 'wx' })
     try {
-      return await this.mediaModel.create({ originalName: basename(dto.filename), storedName, mimeType: dto.mimeType, size: content.length, path, folder: relativeFolder })
+      return await this.mediaModel.create({
+        originalName: basename(dto.filename),
+        storedName,
+        mimeType: dto.mimeType,
+        size: content.length,
+        path,
+        folder: relativeFolder
+      })
     } catch (error) {
       await unlink(path).catch(() => undefined)
       throw error
     }
   }
 
-  findAll(): Promise<MediaDocument[]> { return this.mediaModel.find().sort({ createdAt: -1 }).exec() }
+  /** Newest first. */
+  findPage(query: ListQueryDto): Promise<Paginated<MediaDocument>> {
+    return paginate(this.mediaModel, query, {
+      searchFields: ['originalName', 'folder'],
+      sort: { createdAt: -1 }
+    })
+  }
 
   async findById(id: string): Promise<MediaDocument> {
     const media = await this.mediaModel.findById(id).exec()
@@ -66,5 +84,7 @@ export class MediaService {
     await media.deleteOne()
   }
 
-  stream(media: MediaDocument) { return createReadStream(media.path) }
+  stream(media: MediaDocument) {
+    return createReadStream(media.path)
+  }
 }

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, Model } from 'mongoose'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
+import { paginate } from '@app/common/pagination/paginate'
 import { Paginated } from '@app/common/pagination/pagination'
 import { MediaService } from '@app/modules/media/services/media.service'
 import { CreateBlogPostDto, ManageBlogPostQueryDto, UpdateBlogPostDto } from '../dto/blog-post.dto'
@@ -33,23 +34,18 @@ export class BlogPostService implements OnModuleInit {
   }
 
   /** Newest first. The content is not loaded. */
-  async findPage(query: ManageBlogPostQueryDto): Promise<Paginated<BlogPostDocument>> {
-    const { page, limit, categoryId, tag, status } = query
+  findPage(query: ManageBlogPostQueryDto): Promise<Paginated<BlogPostDocument>> {
+    const { categoryId, tag, status } = query
     const filter: FilterQuery<BlogPost> = {}
     if (status) filter.status = status
     if (categoryId) filter.categoryId = categoryId
     if (tag) filter.$or = [{ 'tags.vi': tag }, { 'tags.en': tag }]
-    const [items, total] = await Promise.all([
-      this.postModel
-        .find(filter)
-        .select('-content')
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .exec(),
-      this.postModel.countDocuments(filter).exec()
-    ])
-    return new Paginated(items, total, page, limit)
+    return paginate(this.postModel, query, {
+      filter,
+      searchFields: ['title.vi', 'title.en', 'description.vi', 'description.en'],
+      sort: { createdAt: -1 },
+      select: '-content'
+    })
   }
 
   findById(id: string): Promise<BlogPostDocument> {

@@ -24,9 +24,13 @@ export class Contact {
   @Prop({ required: true, trim: true, maxlength: 100 }) subject: string
   @Prop({ required: true, trim: true, maxlength: 5000 }) message: string
 
-  @Prop({ enum: ContactStatus, default: ContactStatus.New, index: true }) status: ContactStatus
+  @Prop({ enum: ContactStatus, default: ContactStatus.New }) status: ContactStatus
   @Prop({ trim: true, maxlength: 2000 }) note?: string
 }
 
 export type ContactDocument = HydratedDocument<Contact>
 export const ContactSchema = SchemaFactory.createForClass(Contact)
+
+// The list, newest first, with or without a status.
+ContactSchema.index({ createdAt: -1, _id: -1 })
+ContactSchema.index({ status: 1, createdAt: -1, _id: -1 })

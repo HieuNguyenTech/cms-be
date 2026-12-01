@@ -12,7 +12,7 @@ import {
   MaxLength,
   ValidateIf
 } from 'class-validator'
-import { PaginationQueryDto } from '@app/common/pagination/pagination'
+import { ListQueryDto } from '@app/common/pagination/pagination'
 import { IsOmittable } from '@app/common/validation/is-omittable.decorator'
 import {
   IsLocalized,
@@ -142,7 +142,7 @@ export class UpdateBlogPostDto {
   seoKeywords?: LocalizedListDto
 }
 
-export class BlogPostQueryDto extends PaginationQueryDto {
+export class BlogPostQueryDto extends ListQueryDto {
   @IsOptional()
   @IsMongoId()
   categoryId?: string

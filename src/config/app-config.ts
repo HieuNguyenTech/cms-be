@@ -10,6 +10,10 @@ export interface AppConfig {
   corsOrigins: string[]
   trustProxy: string | false
   mediaRoot: string
+  /** Absent while no mail server is set up. */
+  mail?: { host: string; port: number; user?: string; password?: string; from: string }
+  /** Where members sign in, written in their invitation. */
+  loginUrl: string
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG')
@@ -49,11 +53,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       .map((origin) => origin.trim())
       .filter(Boolean),
     trustProxy: env.TRUST_PROXY?.trim() || false,
-    mediaRoot: env.MEDIA_ROOT?.trim() || 'uploads/media'
+    mediaRoot: env.MEDIA_ROOT?.trim() || 'uploads/media',
+    mail: env.SMTP_HOST?.trim()
+      ? {
+          host: env.SMTP_HOST.trim(),
+          port: integer('SMTP_PORT', 587),
+          user: env.SMTP_USER?.trim() || undefined,
+          password: env.SMTP_PASSWORD || undefined,
+          from: env.MAIL_FROM?.trim() || env.SMTP_USER?.trim() || ''
+        }
+      : undefined,
+    loginUrl: env.LOGIN_URL?.trim() || 'http://localhost:3000/vi/dang-nhap'
   }
 
   if (config.jwtSecret && config.jwtSecret.length < 32) {
     errors.push('JWT_SECRET must be at least 32 characters')
+  }
+
+  if (config.mail && !config.mail.from) {
+    errors.push('MAIL_FROM is required when SMTP_USER is empty')
   }
 
   if (errors.length) {

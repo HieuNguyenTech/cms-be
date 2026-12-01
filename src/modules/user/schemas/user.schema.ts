@@ -26,3 +26,6 @@ export class User {
 
 export type UserDocument = HydratedDocument<User>
 export const UserSchema = SchemaFactory.createForClass(User)
+
+// The list, newest first.
+UserSchema.index({ createdAt: -1, _id: -1 })
