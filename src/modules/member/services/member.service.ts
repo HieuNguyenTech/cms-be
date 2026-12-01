@@ -1,0 +1,200 @@
+import { Injectable, NotFoundException, OnApplicationBootstrap } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { FilterQuery, Model } from 'mongoose'
+import { CacheService } from '@app/core/cache/cache.service'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
+import { CreateMemberApplicationDto, MemberQueryDto, UpdateMemberDto } from '../dto/member.dto'
+import { MemberProfileDto } from '../dto/member-profile.dto'
+import { MAX_ATTACHMENTS_SIZE } from '../member.limits'
+import { ApplicantType, Member, MemberAccount, MemberDocument, MemberStatus } from '../schemas/member.schema'
+import { MemberAccountService } from './member-account.service'
+import { MemberAttachmentStorage } from './member-attachment.storage'
+
+/** How many members of the same branch a profile lists. */
+const RELATED_LIMIT = 3
+
+@Injectable()
+export class MemberService implements OnApplicationBootstrap {
+  private readonly deletions: ((memberId: string) => Promise<void>)[] = []
+
+  constructor(
+    @InjectModel(Member.name) private readonly memberModel: Model<Member>,
+    private readonly storage: MemberAttachmentStorage,
+    private readonly accounts: MemberAccountService,
+    private readonly cache: CacheService
+  ) {}
+
+  /** Gives the member role to the accounts opened before there was one. */
+  async onApplicationBootstrap() {
+    const members = await this.memberModel
+      .find({ account: MemberAccount.Created, userId: { $exists: true } }, { userId: 1 })
+      .exec()
+    await this.accounts.grantRole(members.map((member) => member.userId!.toString()))
+  }
+
+  /** Lets modules that keep data of members remove it with them, without a circular dependency. */
+  registerDeletion(deletion: (memberId: string) => Promise<void>): void {
+    this.deletions.push(deletion)
+  }
+
+  /** The record of a signed-in member. */
+  async findOwn(userId: string): Promise<MemberDocument> {
+    const member = await this.memberModel.findOne({ userId, status: MemberStatus.Approved }).exec()
+    if (!member) throw new NotFoundException('This account is not linked to a member')
+    return member
+  }
+
+  async saveOwnProfile(userId: string, profile: MemberProfileDto): Promise<MemberDocument> {
+    const { id } = await this.findOwn(userId)
+    return this.locked(id, (member) => {
+      member.set('profile', { ...profile })
+      return member.save()
+    })
+  }
+
+  /** An organisation that is a member: the ones with a page on the website. */
+  async findPublic(id: string): Promise<MemberDocument> {
+    const member = await this.memberModel
+      .findOne({ _id: id, status: MemberStatus.Approved, applicantType: ApplicantType.Organization })
+      .exec()
+    if (!member) throw new NotFoundException('Member not found')
+    return member
+  }
+
+  findRelated(member: MemberDocument): Promise<MemberDocument[]> {
+    if (!member.branch) return Promise.resolve([])
+    return this.memberModel
+      .find({
+        _id: { $ne: member._id },
+        branch: member.branch,
+        status: MemberStatus.Approved,
+        applicantType: ApplicantType.Organization
+      })
+      .sort({ name: 1, _id: 1 })
+      .limit(RELATED_LIMIT)
+      .exec()
+  }
+
+  /** The ones among `ids` that are members. */
+  findApproved(ids: string[]): Promise<MemberDocument[]> {
+    return this.memberModel.find({ _id: { $in: ids }, status: MemberStatus.Approved }).exec()
+  }
+
+  /**
+   * Members of both types, by name, for the CMS to pick from. `search` looks in the name of the
+   * member and of the representative.
+   */
+  searchApproved(query: ListQueryDto): Promise<Paginated<MemberDocument>> {
+    return paginate(this.memberModel, query, {
+      filter: { status: MemberStatus.Approved },
+      searchFields: ['name', 'representative', 'profile.representative'],
+      sort: { name: 1 }
+    })
+  }
+
+  async findNames(ids: string[]): Promise<Map<string, string>> {
+    const members = await this.memberModel.find({ _id: { $in: ids } }, { name: 1 }).exec()
+    return new Map(members.map((member) => [member.id as string, member.name]))
+  }
+
+  /** Receives an application. It does not create an account. */
+  async apply(dto: CreateMemberApplicationDto): Promise<MemberDocument> {
+    const attachments = await this.storage.save(dto.attachments, MAX_ATTACHMENTS_SIZE)
+    const organization = dto.applicantType === ApplicantType.Organization
+    try {
+      // The fields are listed one by one: the files and the consent are not stored as sent.
+      return await this.memberModel.create({
+        applicantType: dto.applicantType,
+        name: dto.name,
+        taxCode: organization ? dto.taxCode : undefined,
+        representative: organization ? dto.representative : undefined,
+        position: dto.position,
+        email: dto.email,
+        phone: dto.phone,
+        province: dto.province,
+        field: dto.field,
+        introduction: dto.introduction,
+        attachments
+      })
+    } catch (error) {
+      await this.storage.remove(attachments)
+      throw error
+    }
+  }
+
+  /** Newest first, for the office. */
+  findPage(query: MemberQueryDto): Promise<Paginated<MemberDocument>> {
+    const { status, applicantType } = query
+    const filter: FilterQuery<Member> = {}
+    if (status) filter.status = { $in: status }
+    if (applicantType) filter.applicantType = applicantType
+    return paginate(this.memberModel, query, {
+      filter,
+      searchFields: ['name', 'representative', 'email', 'phone', 'taxCode'],
+      sort: { createdAt: -1 }
+    })
+  }
+
+  /** The organisations that are members, by name. Individuals are not listed publicly. */
+  directory(query: ListQueryDto): Promise<Paginated<MemberDocument>> {
+    return paginate(this.memberModel, query, {
+      filter: { status: MemberStatus.Approved, applicantType: ApplicantType.Organization },
+      // Public: contact details and the tax code must not be searchable.
+      searchFields: ['name'],
+      sort: { name: 1 }
+    })
+  }
+
+  async findById(id: string): Promise<MemberDocument> {
+    const member = await this.memberModel.findById(id).exec()
+    if (!member) throw new NotFoundException('Member not found')
+    return member
+  }
+
+  /** Approving opens the account of the member; withdrawing the approval closes it. */
+  update(id: string, dto: UpdateMemberDto): Promise<MemberDocument> {
+    return this.locked(id, async (member) => {
+      const wasApproved = member.status === MemberStatus.Approved
+      member.set(dto)
+      const isApproved = member.status === MemberStatus.Approved
+      if (isApproved !== wasApproved) member.approvedAt = isApproved ? new Date() : undefined
+      await member.save()
+
+      // Approving again retries an account that could not be created.
+      const retry = dto.status === MemberStatus.Approved && !member.account
+      if (retry || (isApproved && !wasApproved)) await this.accounts.open(member)
+      else if (wasApproved && !isApproved) await this.accounts.close(member)
+
+      return member.save()
+    })
+  }
+
+  resendInvitation(id: string): Promise<MemberDocument> {
+    return this.locked(id, async (member) => {
+      await this.accounts.resend(member)
+      return member.save()
+    })
+  }
+
+  async openAttachment(id: string, attachmentId: string) {
+    const member = await this.findById(id)
+    const attachment = member.attachments.find((item) => item._id.toString() === attachmentId)
+    if (!attachment) throw new NotFoundException('Attachment not found')
+    return { attachment, stream: await this.storage.stream(attachment) }
+  }
+
+  delete(id: string): Promise<void> {
+    return this.locked(id, async (member) => {
+      await this.accounts.delete(member)
+      for (const deletion of this.deletions) await deletion(member.id)
+      await member.deleteOne()
+      await this.storage.remove(member.attachments)
+    })
+  }
+
+  /** Changes to one member run one at a time, so an account is never opened twice. */
+  private locked<T>(id: string, task: (member: MemberDocument) => Promise<T>): Promise<T> {
+    return this.cache.withLock(`member:${id}`, async () => task(await this.findById(id)))
+  }
+}

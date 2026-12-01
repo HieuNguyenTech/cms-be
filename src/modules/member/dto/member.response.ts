@@ -1,0 +1,109 @@
+import {
+  ApplicantType,
+  InvitationStatus,
+  MemberAccount,
+  MemberDocument,
+  MemberField,
+  MemberStatus
+} from '../schemas/member.schema'
+
+/** What the applicant gets back. The submitted details are not echoed. */
+export class MemberApplicationResponse {
+  id: string
+  status: MemberStatus
+  createdAt: Date
+
+  static from(member: MemberDocument): MemberApplicationResponse {
+    return { id: member.id, status: member.status, createdAt: member.createdAt }
+  }
+}
+
+/** The public directory: no contact details, tax code or files. */
+export class MemberDirectoryResponse {
+  id: string
+  name: string
+  province?: string
+  field?: MemberField
+  introduction?: string
+  activity?: string
+  branch?: string
+  approvedAt?: Date
+
+  static from(member: MemberDocument): MemberDirectoryResponse {
+    return {
+      id: member.id,
+      name: member.name,
+      province: member.province,
+      field: member.field,
+      introduction: member.introduction,
+      activity: member.profile?.activity,
+      branch: member.branch,
+      approvedAt: member.approvedAt
+    }
+  }
+}
+
+export class MemberAttachmentResponse {
+  id: string
+  originalName: string
+  size: number
+  /** Needs the `member:read` permission. */
+  url: string
+}
+
+export class MemberResponse {
+  id: string
+  applicantType: ApplicantType
+  name: string
+  taxCode?: string
+  representative?: string
+  position?: string
+  email: string
+  phone: string
+  province?: string
+  field?: MemberField
+  introduction?: string
+  attachments: MemberAttachmentResponse[]
+  status: MemberStatus
+  note?: string
+  approvedAt?: Date
+  createdAt: Date
+  updatedAt: Date
+  account?: MemberAccount
+  invitationStatus?: InvitationStatus
+  invitationSentAt?: Date
+  branch?: string
+  joinedYear?: number
+
+  static from(member: MemberDocument): MemberResponse {
+    return {
+      id: member.id,
+      applicantType: member.applicantType,
+      name: member.name,
+      taxCode: member.taxCode,
+      representative: member.representative,
+      position: member.position,
+      email: member.email,
+      phone: member.phone,
+      province: member.province,
+      field: member.field,
+      introduction: member.introduction,
+      attachments: member.attachments.map((attachment) => ({
+        id: attachment._id.toString(),
+        originalName: attachment.originalName,
+        size: attachment.size,
+        url: `/members/${member.id}/attachments/${attachment._id.toString()}`
+      })),
+      status: member.status,
+      note: member.note,
+      approvedAt: member.approvedAt,
+      createdAt: member.createdAt,
+      account: member.account,
+      invitationStatus: member.invitationStatus,
+      invitationSentAt: member.invitationSentAt,
+      branch: member.branch,
+      joinedYear: member.joinedYear,
+      updatedAt: member.updatedAt
+    }
+  }
+}

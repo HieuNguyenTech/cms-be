@@ -105,6 +105,18 @@ export class RoleService implements OnModuleInit {
       .exec()
   }
 
+  /** A role defined in code. Its permissions follow the code, and it cannot be edited. */
+  ensureSystemRole(slug: string, name: string, permissions: string[]): Promise<RoleDocument> {
+    return this.roleModel
+      .findOneAndUpdate(
+        { slug, isSystem: true },
+        { $set: { permissions }, $setOnInsert: { name } },
+        { upsert: true, new: true }
+      )
+      .orFail()
+      .exec()
+  }
+
   private async findEditable(actor: AuthUser, id: string): Promise<RoleDocument> {
     const role = await this.findById(id)
     if (role.isSystem) throw new ForbiddenException('System roles cannot be changed')

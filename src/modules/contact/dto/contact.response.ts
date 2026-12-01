@@ -15,9 +15,17 @@ export class ContactResponse {
 
   static from(contact: ContactDocument): ContactResponse {
     return {
-      id: contact.id, name: contact.name, email: contact.email, phone: contact.phone,
-      company: contact.company, subject: contact.subject, message: contact.message,
-      status: contact.status, note: contact.note, createdAt: contact.createdAt, updatedAt: contact.updatedAt
+      id: contact.id,
+      name: contact.name,
+      email: contact.email,
+      phone: contact.phone,
+      company: contact.company,
+      subject: contact.subject,
+      message: contact.message,
+      status: contact.status,
+      note: contact.note,
+      createdAt: contact.createdAt,
+      updatedAt: contact.updatedAt
     }
   }
 }

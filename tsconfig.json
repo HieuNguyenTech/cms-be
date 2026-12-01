@@ -5,6 +5,9 @@
     "moduleResolution": "node10",
     "strict": true,
     "strictPropertyInitialization": false,
+    // Otherwise every declared DTO field exists as `undefined`, and `document.set(dto)` erases
+    // the fields a PATCH request did not send.
+    "useDefineForClassFields": false,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "esModuleInterop": true,
