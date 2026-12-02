@@ -1,4 +1,4 @@
-import { ContactDocument, ContactStatus } from '../schemas/contact.schema'
+import { ContactDocument, ContactReply, ContactStatus } from '../schemas/contact.schema'
 
 export class ContactResponse {
   id: string
@@ -10,6 +10,7 @@ export class ContactResponse {
   message: string
   status: ContactStatus
   note?: string
+  replies: ContactReply[]
   createdAt: Date
   updatedAt: Date
 
@@ -24,6 +25,12 @@ export class ContactResponse {
       message: contact.message,
       status: contact.status,
       note: contact.note,
+      replies: contact.replies.map(({ subject, message, sentBy, sentAt }) => ({
+        subject,
+        message,
+        sentBy,
+        sentAt
+      })),
       createdAt: contact.createdAt,
       updatedAt: contact.updatedAt
     }

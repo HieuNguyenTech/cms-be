@@ -78,6 +78,7 @@ export class CreateMemberApplicationDto {
 export class UpdateMemberDto {
   @IsOmittable() @IsIn(Object.values(MemberStatus)) status?: MemberStatus
   @Transform(trim) @IsOptional() @IsString() @MaxLength(2000) note?: string
+  /** The name of a branch. Empty or `null` takes the member out of their branch. */
   @Transform(trim) @IsOptional() @IsString() @MaxLength(150) branch?: string
   /** `null` goes back to the year of the approval. */
   @IsOptional() @IsInt() @Min(1900) @Max(2100) joinedYear?: number | null
@@ -92,4 +93,9 @@ export class MemberQueryDto extends ListQueryDto {
   status?: MemberStatus[]
 
   @IsOptional() @IsIn(Object.values(ApplicantType)) applicantType?: ApplicantType
+}
+
+export class MemberDirectoryQueryDto extends ListQueryDto {
+  /** The exact name of a branch. */
+  @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(150) branch?: string
 }

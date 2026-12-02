@@ -24,5 +24,4 @@ export class MemberPortalController {
   @Put()
   async save(@CurrentUser() user: AuthUser, @Body() dto: MemberProfileDto): Promise<OwnProfileResponse> {
     return OwnProfileResponse.from(await this.memberService.saveOwnProfile(user.id, dto))
-  }
-}
+  }}

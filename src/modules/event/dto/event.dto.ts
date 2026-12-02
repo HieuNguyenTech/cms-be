@@ -153,9 +153,6 @@ class EventDetailsDto {
 }
 
 export class CreateEventDto extends EventDetailsDto {
-  @IsMongoId()
-  categoryId: string
-
   @IsLocalized(LocalizedNameDto)
   title: LocalizedNameDto
 
@@ -171,10 +168,6 @@ export class CreateEventDto extends EventDetailsDto {
 
 /** A localized field or a list is replaced as a whole. */
 export class UpdateEventDto extends EventDetailsDto {
-  @IsOmittable()
-  @IsMongoId()
-  categoryId?: string
-
   @IsOmittable()
   @IsLocalized(LocalizedNameDto)
   title?: LocalizedNameDto
@@ -194,10 +187,6 @@ export class UpdateEventDto extends EventDetailsDto {
 
 /** `from` and `to` select the events that take place, at least in part, between them. */
 export class EventQueryDto extends ListQueryDto {
-  @IsOptional()
-  @IsMongoId()
-  categoryId?: string
-
   @IsOptional()
   @Instant()
   from?: string

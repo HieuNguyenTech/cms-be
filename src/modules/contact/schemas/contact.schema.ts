@@ -7,6 +7,18 @@ export enum ContactStatus {
   Resolved = 'resolved'
 }
 
+/** A message mailed to the sender of the request. */
+@Schema({ _id: false })
+export class ContactReply {
+  @Prop({ required: true, maxlength: 200 }) subject: string
+  @Prop({ required: true, maxlength: 10_000 }) message: string
+  /** The name of the user at the time, kept even if the account is removed. */
+  @Prop({ required: true }) sentBy: string
+  @Prop({ required: true }) sentAt: Date
+}
+
+const ContactReplySchema = SchemaFactory.createForClass(ContactReply)
+
 @Schema({ timestamps: true, versionKey: false })
 export class Contact {
   createdAt: Date
@@ -26,6 +38,9 @@ export class Contact {
 
   @Prop({ enum: ContactStatus, default: ContactStatus.New }) status: ContactStatus
   @Prop({ trim: true, maxlength: 2000 }) note?: string
+
+  /** Oldest first. */
+  @Prop({ type: [ContactReplySchema], default: [] }) replies: ContactReply[]
 }
 
 export type ContactDocument = HydratedDocument<Contact>

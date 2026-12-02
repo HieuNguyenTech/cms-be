@@ -14,10 +14,10 @@ import { RoleModule } from './modules/role/role.module'
 import { SeedModule } from './modules/seed/seed.module'
 import { SettingsModule } from './modules/settings/settings.module'
 import { UserModule } from './modules/user/user.module'
-import { VarietyModule } from './modules/variety/variety.module'
 import { ContactModule } from './modules/contact/contact.module'
 import { MediaModule } from './modules/media/media.module'
 import { MemberModule } from './modules/member/member.module'
+import { ProductModule } from './modules/product/product.module'
 
 @Module({
   imports: [
@@ -31,7 +31,6 @@ import { MemberModule } from './modules/member/member.module'
     // AuthModule registers the global auth guards.
     AuthModule,
     SettingsModule,
-    VarietyModule,
     RoleModule,
     UserModule,
     ContactModule,
@@ -40,7 +39,8 @@ import { MemberModule } from './modules/member/member.module'
     SeedModule,
     MediaModule,
     MemberModule,
-    EventModule
+    EventModule,
+    ProductModule
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
 })

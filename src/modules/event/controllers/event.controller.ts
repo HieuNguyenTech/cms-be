@@ -8,7 +8,7 @@ import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { CalendarQueryDto, CreateEventDto, EventQueryDto, UpdateEventDto } from '../dto/event.dto'
 import { EventResponse, EventSummaryResponse } from '../dto/event.response'
 import { EVENT_PERMISSIONS } from '../event.permissions'
-import { CalendarEventDocument, EventStatus } from '../schemas/event.schema'
+import { EventStatus } from '../schemas/event.schema'
 import { toCalendarFile } from '../services/event-calendar'
 import { EventService } from '../services/event.service'
 
@@ -34,13 +34,13 @@ export class EventController {
     @Param('lang', new ParseEnumPipe(LANGUAGES)) lang: 'vi' | 'en',
     @Param('slug') slug: string
   ): Promise<EventResponse> {
-    return this.respond(await this.eventService.findPublishedBySlug(lang, slug))
+    return EventResponse.fromDetail(await this.eventService.findPublishedBySlug(lang, slug))
   }
 
   @Public()
   @Get(':id')
   async get(@Param('id', ParseObjectIdPipe) id: string): Promise<EventResponse> {
-    return this.respond(await this.eventService.findPublishedById(id))
+    return EventResponse.fromDetail(await this.eventService.findPublishedById(id))
   }
 
   /** "Add to calendar". */
@@ -63,7 +63,7 @@ export class EventController {
   @Post()
   @RequirePermissions(EVENT_PERMISSIONS.Manage)
   async create(@Body() dto: CreateEventDto): Promise<EventResponse> {
-    return this.respond(await this.eventService.create(dto))
+    return EventResponse.fromDetail(await this.eventService.create(dto))
   }
 
   @ApiBearerAuth()
@@ -73,7 +73,7 @@ export class EventController {
     @Param('id', ParseObjectIdPipe) id: string,
     @Body() dto: UpdateEventDto
   ): Promise<EventResponse> {
-    return this.respond(await this.eventService.update(id, dto))
+    return EventResponse.fromDetail(await this.eventService.update(id, dto))
   }
 
   @ApiBearerAuth()
@@ -81,9 +81,5 @@ export class EventController {
   @RequirePermissions(EVENT_PERMISSIONS.Manage)
   delete(@Param('id', ParseObjectIdPipe) id: string): Promise<void> {
     return this.eventService.delete(id)
-  }
-
-  private async respond(event: CalendarEventDocument): Promise<EventResponse> {
-    return EventResponse.fromDetail(await this.eventService.detail(event))
   }
 }

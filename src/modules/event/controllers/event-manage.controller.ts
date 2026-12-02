@@ -36,7 +36,6 @@ export class EventManageController {
 
   @Get(':id')
   async get(@Param('id', ParseObjectIdPipe) id: string): Promise<EventResponse> {
-    const event = await this.eventService.findById(id)
-    return EventResponse.fromDetail(await this.eventService.detail(event))
+    return EventResponse.fromDetail(await this.eventService.findById(id))
   }
 }

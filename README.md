@@ -83,6 +83,7 @@ Phụ thuộc một chiều: `modules` -> `common` -> `core` -> `config`. ESLint
 | POST | `/api/contacts` (form liên hệ) | công khai |
 | GET | `/api/contacts?status=`, `/api/contacts/:id` | `contact:read` |
 | PATCH, DELETE | `/api/contacts/:id` | `contact:manage` |
+| POST | `/api/contacts/:id/reply` (gửi email trả lời) | `contact:manage` |
 | GET | `/api/media` | `media:read` |
 | GET | `/api/media/:id/file` | công khai |
 | POST, DELETE | `/api/media`, `/api/media/:id` | `media:manage` |
@@ -96,15 +97,18 @@ Phụ thuộc một chiều: `modules` -> `common` -> `core` -> `config`. ESLint
 | GET | `/api/members?status=&applicantType=`, `/api/members/:id`, `/api/members/:id/attachments/:attachmentId` | `member:read` |
 | PATCH, DELETE | `/api/members/:id` | `member:manage` |
 | POST | `/api/members/:id/invitation` (gửi lại mật khẩu tạm) | `member:manage` |
-| GET | `/api/event-categories`, `/api/event-categories/:id` | công khai |
-| POST, PATCH, DELETE | `/api/event-categories`, `/api/event-categories/:id` | `event:manage` |
-| GET | `/api/events?page=&limit=&categoryId=&from=&to=`, `/api/events/:id`, `/api/events/by-slug/:lang/:slug` | công khai |
+| GET | `/api/branches` (chi hội kèm số hội viên), `/api/branches/:id` | `member:read` |
+| GET | `/api/branches/:id/members?search=` (hội viên trong chi hội), `/api/branches/:id/candidates?search=` (hội viên chưa thuộc chi hội này) | `member:read` |
+| POST, PATCH, DELETE | `/api/branches`, `/api/branches/:id` | `member:manage` |
+| POST, DELETE | `/api/branches/:id/members` (`{ "memberIds": [] }`, tối đa 100), `/api/branches/:id/members/:memberId` | `member:manage` |
+| GET | `/api/events?page=&limit=&from=&to=`, `/api/events/:id`, `/api/events/by-slug/:lang/:slug` | công khai |
 | GET | `/api/events/:id/calendar.ics?lang=` (thêm vào lịch) | công khai |
 | POST, PATCH, DELETE | `/api/events`, `/api/events/:id` | `event:manage` |
 | GET | `/api/events/manage?status=`, `/api/events/manage/:id` (gồm cả bản nháp) | `event:manage` |
 | GET | `/api/events/manage/speaker-options?search=&page=&limit=` (hội viên để chọn làm diễn giả) | `event:manage` |
 | POST | `/api/events/:eventId/registrations` (form đăng ký tham dự) | công khai |
 | GET | `/api/events/:eventId/registrations?status=` | `event:registration:read` |
+| GET | `/api/event-registrations/events?search=&page=&limit=` (sự kiện kèm số người đã đăng ký; tìm theo tên sự kiện) | `event:registration:read` |
 | PATCH, DELETE | `/api/events/:eventId/registrations/:id` | `event:registration:manage` |
 | GET | `/api/settings/public` (thông tin website, liên hệ) | công khai |
 | GET | `/api/settings` | `settings:manage` |
@@ -112,10 +116,12 @@ Phụ thuộc một chiều: `modules` -> `common` -> `core` -> `config`. ESLint
 | POST | `/api/settings/mail/test` | `settings:manage` |
 | GET | `/api/members/directory/:id` (hồ sơ công khai) | công khai |
 | GET, PUT | `/api/member-portal/profile` | `member:portal` |
-| GET, POST, PUT, DELETE | `/api/member-portal/varieties`, `/:id`, `/:id/document` | `member:portal` |
-| GET | `/api/varieties?memberId=`, `/api/varieties/:id/document` (chỉ giống đã duyệt) | công khai |
-| GET | `/api/varieties/manage?status=`, `/api/varieties/manage/:id/document` | `variety:read` |
-| PATCH, DELETE | `/api/varieties/manage/:id` (duyệt, từ chối, xoá) | `variety:manage` |
+| GET, POST, PUT, DELETE | `/api/member-portal/products`, `/:id`, `/:id/document` | `member:portal` |
+| GET, POST | `/api/member-portal/product-categories` (danh mục dùng chung: hội viên chỉ xem và thêm) | `member:portal` |
+| GET | `/api/products?categoryId=&memberId=&form=&validity=`, `/api/products/:id`, `/api/products/:id/document`, `/api/product-categories` (chỉ sản phẩm đã duyệt) | công khai |
+| GET | `/api/products/manage?status=`, `/api/products/manage/:id/document`, `/api/product-categories/manage` | `product:read` |
+| PATCH, DELETE | `/api/products/manage/:id` (duyệt, từ chối, xoá) | `product:manage` |
+| POST, PATCH, DELETE | `/api/product-categories/manage`, `/manage/:id` | `product:manage` |
 
 Response thành công: `{ "data": ... }`, danh sách phân trang có thêm `meta`.
 Lỗi: `{ "data": null, "error": { "code", "status", "message" }, "meta": null }`.
@@ -142,9 +148,10 @@ Mọi danh sách phân trang nhận chung `?page=&limit=&search=`, ghép đượ
 | `/api/events/manage/speaker-options` | tên hội viên, người đại diện | theo tên |
 | `/api/members` | tên, người đại diện, email, điện thoại, mã số thuế | mới nhất trước |
 | `/api/members/directory` | tên | theo tên |
-| `/api/varieties/manage` | tên, mã, loài, tác giả, số quyết định | mới sửa trước |
+| `/api/branches/:id/members`, `/api/branches/:id/candidates` | tên, người đại diện, email, điện thoại | theo tên |
+| `/api/products/manage` | tên, mã, loài, tác giả, số quyết định | mới sửa trước |
 
-Vai trò, danh mục, banner, giống công khai của một hội viên và giống của chính hội viên trả về toàn bộ,
+Vai trò, chi hội, danh mục, banner, giống công khai của một hội viên và giống của chính hội viên trả về toàn bộ,
 không nhận các tham số trên.
 
 Thêm danh sách mới: DTO query kế thừa `ListQueryDto`, service gọi `paginate()`
@@ -169,6 +176,22 @@ khoản đó. Bỏ duyệt sẽ khoá, xoá đơn sẽ xoá tài khoản hội v
 
 Máy chủ email đặt trong trang Cấu hình (ưu tiên) hoặc biến `SMTP_*`. Mật khẩu SMTP lưu trong database
 được mã hoá bằng khoá suy ra từ `JWT_SECRET`: đổi `JWT_SECRET` thì phải nhập lại mật khẩu.
+
+## Chi hội
+
+- Tên chi hội không trùng nhau, không phân biệt hoa thường. Đổi tên thì hội viên đổi theo.
+- Mỗi hội viên thuộc tối đa một chi hội; thêm vào chi hội khác là chuyển chi hội. Chỉ hội viên đã
+  được duyệt mới thêm được.
+- `PATCH /api/members/:id` với `branch` phải là tên một chi hội đã có; để trống là rời chi hội.
+- Không xoá được chi hội còn hội viên.
+- Khi khởi động, tên chi hội đã nhập tay trên hồ sơ hội viên được tạo thành chi hội tương ứng.
+- `status` là `active` (mặc định) hoặc `inactive`; chỉ để ghi nhận, không chặn thao tác nào.
+  `scope` là phạm vi hoạt động.
+- Chi hội trưởng `leader` (`null` là bỏ trống) và tối đa 10 chi hội phó `deputies` (gửi cả danh sách):
+  `{ "memberId", "name", "phone", "email" }`. Bỏ `memberId` là nhập tay. Có `memberId` thì phải là
+  hội viên đã được duyệt khi bổ nhiệm; mỗi hội viên giữ tối đa một chức vụ trong một chi hội. Tên,
+  điện thoại, email lưu theo giá trị gửi lên, không đổi theo hồ sơ. Bỏ duyệt vẫn giữ chức vụ; xoá
+  hội viên thì gỡ khỏi mọi chức vụ. Giữ chức vụ không tự đưa người đó vào chi hội.
 
 ## Sự kiện
 

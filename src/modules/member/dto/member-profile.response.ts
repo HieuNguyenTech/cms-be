@@ -1,4 +1,52 @@
-import { ApplicantType, MemberDocument, MemberField, MemberProfile } from '../schemas/member.schema'
+import {
+  ApplicantType,
+  MemberDocument,
+  MemberField,
+  MemberProfile,
+  ProfileText
+} from '../schemas/member.schema'
+
+/** One text per website language. */
+export interface LocalizedProfileText {
+  vi: string
+  en: string
+}
+
+export interface PublicProfile {
+  about: LocalizedProfileText
+  activity: LocalizedProfileText
+  address: LocalizedProfileText
+  website?: string
+  publicEmail?: string
+  publicPhone?: string
+  representatives: { name: string; title: LocalizedProfileText; image?: string }[]
+  profileImage?: string
+  logo?: string
+  circulatingCount?: number
+  protectedCount?: number
+  agentProvinceCount?: number
+}
+
+export const localizedText = (text?: ProfileText): LocalizedProfileText =>
+  typeof text === 'string' ? { vi: text, en: '' } : { vi: text?.vi ?? '', en: text?.en ?? '' }
+
+/** The profile as it is served, whatever way it was saved. */
+export function toPublicProfile(profile: MemberProfile = {}): PublicProfile {
+  const { representative, representativeTitle, representatives, ...rest } = profile
+  return {
+    ...rest,
+    about: localizedText(profile.about),
+    activity: localizedText(profile.activity),
+    address: localizedText(profile.address),
+    representatives: (
+      representatives ?? (representative ? [{ name: representative, title: representativeTitle }] : [])
+    ).map((person) => ({
+      name: person.name ?? '',
+      title: localizedText(person.title),
+      image: person.image || undefined
+    }))
+  }
+}
 
 /** What a member sees of their own record: no internal note, files or account details. */
 export class OwnProfileResponse {
@@ -15,7 +63,7 @@ export class OwnProfileResponse {
   introduction?: string
   branch?: string
   joinedYear?: number
-  profile: MemberProfile
+  profile: PublicProfile
 
   static from(member: MemberDocument): OwnProfileResponse {
     return {
@@ -32,7 +80,7 @@ export class OwnProfileResponse {
       introduction: member.introduction,
       branch: member.branch,
       joinedYear: joinedYear(member),
-      profile: member.profile ?? {}
+      profile: toPublicProfile(member.profile)
     }
   }
 }
@@ -60,7 +108,7 @@ export class PublicProfileResponse {
   introduction?: string
   branch?: string
   joinedYear?: number
-  profile: MemberProfile
+  profile: PublicProfile
   related: RelatedMemberResponse[]
 
   static from(member: MemberDocument, related: MemberDocument[]): PublicProfileResponse {
@@ -73,7 +121,7 @@ export class PublicProfileResponse {
       introduction: member.introduction,
       branch: member.branch,
       joinedYear: joinedYear(member),
-      profile: member.profile ?? {},
+      profile: toPublicProfile(member.profile),
       related: related.map(RelatedMemberResponse.from)
     }
   }

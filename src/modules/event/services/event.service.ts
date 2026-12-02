@@ -12,7 +12,6 @@ import { paginate } from '@app/common/pagination/paginate'
 import { Paginated } from '@app/common/pagination/pagination'
 import { MediaService } from '@app/modules/media/services/media.service'
 import { CreateEventDto, ManageEventQueryDto, UpdateEventDto } from '../dto/event.dto'
-import { EventCategory, EventCategoryDocument } from '../schemas/event-category.schema'
 import { EventRegistration } from '../schemas/event-registration.schema'
 import { CalendarEvent, CalendarEventDocument, EventStatus } from '../schemas/event.schema'
 import { EventSpeakerService } from './event-speaker.service'
@@ -20,16 +19,10 @@ import { EventSpeakerService } from './event-speaker.service'
 const DUPLICATE_SLUG = 'An event with this slug already exists'
 const HAS_REGISTRATIONS = 'This event still has registrations'
 
-export interface EventDetail {
-  event: CalendarEventDocument
-  category: EventCategoryDocument | null
-}
-
 @Injectable()
 export class EventService implements OnModuleInit {
   constructor(
     @InjectModel(CalendarEvent.name) private readonly eventModel: Model<CalendarEvent>,
-    @InjectModel(EventCategory.name) private readonly categoryModel: Model<EventCategory>,
     @InjectModel(EventRegistration.name) private readonly registrationModel: Model<EventRegistration>,
     private readonly mediaService: MediaService,
     private readonly speakerService: EventSpeakerService
@@ -41,10 +34,9 @@ export class EventService implements OnModuleInit {
 
   /** By start time, in the given order. The content is not loaded. */
   findPage(query: ManageEventQueryDto, order: 1 | -1): Promise<Paginated<CalendarEventDocument>> {
-    const { categoryId, status, from, to } = query
+    const { status, from, to } = query
     const filter: FilterQuery<CalendarEvent> = {}
     if (status) filter.status = status
-    if (categoryId) filter.categoryId = categoryId
     if (from) filter.endAt = { $gte: new Date(from) }
     if (to) filter.startAt = { $lte: new Date(to) }
     return paginate(this.eventModel, query, {
@@ -67,12 +59,7 @@ export class EventService implements OnModuleInit {
     return this.findOne({ [`slug.${lang}`]: slug, status: EventStatus.Published })
   }
 
-  async detail(event: CalendarEventDocument): Promise<EventDetail> {
-    return { event, category: await this.categoryModel.findById(event.categoryId).exec() }
-  }
-
   async create(dto: CreateEventDto): Promise<CalendarEventDocument> {
-    await this.checkCategory(dto.categoryId)
     this.checkPeriod(new Date(dto.startAt), new Date(dto.endAt))
     const speakers = await this.speakerService.resolve(dto.speakers ?? [])
     return rejectDuplicate(this.eventModel.create({ ...dto, speakers }), DUPLICATE_SLUG)
@@ -80,7 +67,6 @@ export class EventService implements OnModuleInit {
 
   async update(id: string, dto: UpdateEventDto): Promise<CalendarEventDocument> {
     const event = await this.findById(id)
-    if (dto.categoryId) await this.checkCategory(dto.categoryId)
     const previousImage = event.coverImageUrl
     const { speakers, ...fields } = dto
     if (speakers) event.set('speakers', await this.speakerService.resolve(speakers, event.speakers))
@@ -107,12 +93,6 @@ export class EventService implements OnModuleInit {
     const event = await this.eventModel.findOne(filter).exec()
     if (!event) throw new NotFoundException('Event not found')
     return event
-  }
-
-  private async checkCategory(categoryId: string): Promise<void> {
-    if (!(await this.categoryModel.exists({ _id: categoryId }))) {
-      throw new BadRequestException('Event category not found')
-    }
   }
 
   private checkPeriod(startAt: Date, endAt: Date): void {

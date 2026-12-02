@@ -1,9 +1,7 @@
 import { LocalizedText } from '../../association/schemas/localized-text.schema'
 import { ApplicantType } from '../../member/schemas/member.schema'
 import { registrationClosesAt } from '../event.rules'
-import { EventCategoryDocument } from '../schemas/event-category.schema'
 import { CalendarEventDocument, EventStatus, Speaker } from '../schemas/event.schema'
-import { EventCategoryResponse } from './event-category.response'
 
 const localized = ({ vi, en }: LocalizedText): LocalizedText => ({ vi, en })
 
@@ -20,7 +18,6 @@ const isRegistrationOpen = (event: CalendarEventDocument): boolean =>
 /** An event in a list or calendar: what a card needs, without the content. */
 export class EventSummaryResponse {
   id: string
-  categoryId: string
   status: EventStatus
   title: LocalizedText
   slug: LocalizedText
@@ -37,7 +34,6 @@ export class EventSummaryResponse {
   static from(event: CalendarEventDocument): EventSummaryResponse {
     return {
       id: event.id as string,
-      categoryId: event.categoryId.toString(),
       status: event.status,
       title: localized(event.title),
       slug: localized(event.slug),
@@ -50,6 +46,33 @@ export class EventSummaryResponse {
       registrationOpen: isRegistrationOpen(event),
       createdAt: event.createdAt,
       updatedAt: event.updatedAt
+    }
+  }
+}
+
+/** An event in the list of registrations: how many seats are taken, without the rest. */
+export class RegistrationEventResponse {
+  id: string
+  status: EventStatus
+  title: LocalizedText
+  startAt: Date
+  endAt: Date
+  /** `null` means no limit. */
+  capacity: number | null
+  /** Seats taken by the registrations that are not cancelled. */
+  registeredCount: number
+  registrationOpen: boolean
+
+  static from(event: CalendarEventDocument): RegistrationEventResponse {
+    return {
+      id: event.id as string,
+      status: event.status,
+      title: localized(event.title),
+      startAt: event.startAt,
+      endAt: event.endAt,
+      capacity: event.capacity,
+      registeredCount: event.registeredCount,
+      registrationOpen: isRegistrationOpen(event)
     }
   }
 }
@@ -73,9 +96,8 @@ export class SpeakerOptionResponse extends SpeakerResponse {
   }
 }
 
-/** A single event, with its category filled in. */
+/** A single event. */
 export class EventResponse extends EventSummaryResponse {
-  category: EventCategoryResponse | null
   content: LocalizedText
   organizer: LocalizedText
   fee: LocalizedText
@@ -87,14 +109,9 @@ export class EventResponse extends EventSummaryResponse {
   capacity: number | null
   remainingSeats: number | null
 
-  static fromDetail(detail: {
-    event: CalendarEventDocument
-    category: EventCategoryDocument | null
-  }): EventResponse {
-    const { event, category } = detail
+  static fromDetail(event: CalendarEventDocument): EventResponse {
     return {
       ...EventSummaryResponse.from(event),
-      category: category && EventCategoryResponse.from(category),
       content: localized(event.content),
       organizer: localized(event.organizer),
       fee: localized(event.fee),
