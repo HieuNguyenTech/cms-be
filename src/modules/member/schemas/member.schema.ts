@@ -36,14 +36,28 @@ export enum InvitationStatus {
   NotConfigured = 'not_configured'
 }
 
+/** One text per website language. Older profiles hold a plain string, read as Vietnamese. */
+export type ProfileText = string | { vi?: string; en?: string }
+
+export interface ProfileRepresentative {
+  name?: string
+  title?: ProfileText
+  image?: string
+}
+
 /** What a member adds for the website. Validated by `MemberProfileDto`. */
 export interface MemberProfile {
-  about?: string
-  activity?: string
-  address?: string
+  about?: ProfileText
+  activity?: ProfileText
+  address?: ProfileText
   website?: string
   publicEmail?: string
   publicPhone?: string
+  representatives?: ProfileRepresentative[]
+  profileImage?: string
+  /** Logo of a company. */
+  logo?: string
+  /** Older profiles have one representative; read as the first of `representatives`. */
   representative?: string
   representativeTitle?: string
   circulatingCount?: number

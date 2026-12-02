@@ -1,7 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose'
 import { LocalizedText, LocalizedTextSchema } from '../../association/schemas/localized-text.schema'
-import { EventCategory } from './event-category.schema'
 
 export enum EventStatus {
   Draft = 'draft',
@@ -43,9 +42,6 @@ export const SpeakerSchema = SchemaFactory.createForClass(Speaker)
 /** Named `CalendarEvent` because `Event` is already a global type. */
 @Schema({ timestamps: true, versionKey: false })
 export class CalendarEvent {
-  @Prop({ type: SchemaTypes.ObjectId, ref: EventCategory.name, required: true, index: true })
-  categoryId: Types.ObjectId
-
   /** Visitors only see published events. */
   @Prop({ type: String, enum: EventStatus, default: EventStatus.Draft })
   status: EventStatus

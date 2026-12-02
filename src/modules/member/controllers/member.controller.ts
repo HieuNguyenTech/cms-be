@@ -17,9 +17,14 @@ import { FastifyReply } from 'fastify'
 import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { sendPdf } from '@app/common/http/send-pdf'
-import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
+import { Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
-import { CreateMemberApplicationDto, MemberQueryDto, UpdateMemberDto } from '../dto/member.dto'
+import {
+  CreateMemberApplicationDto,
+  MemberDirectoryQueryDto,
+  MemberQueryDto,
+  UpdateMemberDto
+} from '../dto/member.dto'
 import { PublicProfileResponse } from '../dto/member-profile.response'
 import { MemberApplicationResponse, MemberDirectoryResponse, MemberResponse } from '../dto/member.response'
 import { MEMBER_PERMISSIONS } from '../member.permissions'
@@ -39,7 +44,7 @@ export class MemberController {
 
   @Public()
   @Get('directory')
-  async directory(@Query() query: ListQueryDto): Promise<Paginated<MemberDirectoryResponse>> {
+  async directory(@Query() query: MemberDirectoryQueryDto): Promise<Paginated<MemberDirectoryResponse>> {
     return (await this.memberService.directory(query)).map(MemberDirectoryResponse.from)
   }
 

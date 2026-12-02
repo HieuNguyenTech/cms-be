@@ -1,16 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose'
 
-export enum CropGroup {
-  Rice = 'rice',
-  Maize = 'maize',
-  Vegetable = 'vegetable',
-  Fruit = 'fruit',
-  Legume = 'legume',
-  Other = 'other'
-}
-
-/** How the variety may be circulated. */
+/** How the product may be circulated. */
 export enum CirculationForm {
   Recognised = 'recognised',
   SelfDeclared = 'self_declared',
@@ -22,8 +13,9 @@ export enum Validity {
   Expired = 'expired'
 }
 
-/** Only an `approved` variety is on the website. Every change by its owner makes it `pending` again. */
-export enum ReviewStatus {
+/** A new or changed product is a `draft` until its owner submits it; only an `approved` one is on the website. */
+export enum ProductStatus {
+  Draft = 'draft',
   Pending = 'pending',
   Approved = 'approved',
   Rejected = 'rejected'
@@ -31,16 +23,20 @@ export enum ReviewStatus {
 
 /** The decision file. */
 @Schema({ _id: false, versionKey: false })
-export class VarietyDocumentFile {
+export class ProductDocumentFile {
   @Prop({ required: true, trim: true, maxlength: 255 }) originalName: string
   @Prop({ required: true }) storedName: string
   @Prop({ required: true, min: 1 }) size: number
 }
 
-export const VarietyDocumentFileSchema = SchemaFactory.createForClass(VarietyDocumentFile)
+export const ProductDocumentFileSchema = SchemaFactory.createForClass(ProductDocumentFile)
 
+/**
+ * A product of a member. It starts as a plant variety; the fields of trade (price, images...) are
+ * added when products are sold.
+ */
 @Schema({ timestamps: true, versionKey: false })
-export class Variety {
+export class Product {
   createdAt: Date
   updatedAt: Date
 
@@ -48,9 +44,11 @@ export class Variety {
   @Prop({ type: SchemaTypes.ObjectId, required: true })
   memberId: Types.ObjectId
 
+  @Prop({ type: SchemaTypes.ObjectId, required: true })
+  categoryId: Types.ObjectId
+
   @Prop({ required: true, trim: true, maxlength: 200 }) name: string
   @Prop({ required: true, trim: true, maxlength: 50 }) code: string
-  @Prop({ required: true, enum: CropGroup }) cropGroup: CropGroup
   @Prop({ required: true, trim: true, maxlength: 200 }) species: string
   @Prop({ required: true, enum: CirculationForm }) form: CirculationForm
   @Prop({ trim: true, maxlength: 300 }) author?: string
@@ -62,18 +60,18 @@ export class Variety {
   @Prop({ trim: true, maxlength: 300 }) region?: string
   @Prop({ required: true, enum: Validity, default: Validity.Valid }) validity: Validity
 
-  @Prop({ type: VarietyDocumentFileSchema }) document?: VarietyDocumentFile
+  @Prop({ type: ProductDocumentFileSchema }) document?: ProductDocumentFile
 
-  @Prop({ enum: ReviewStatus, default: ReviewStatus.Pending }) status: ReviewStatus
+  @Prop({ enum: ProductStatus, default: ProductStatus.Draft }) status: ProductStatus
   @Prop({ trim: true, maxlength: 1000 }) rejectReason?: string
   /** Grows with every change by the owner, so that a review is of what the reviewer saw. */
   @Prop({ default: 1 }) revision: number
 }
 
-export type VarietyDocument = HydratedDocument<Variety>
-export const VarietySchema = SchemaFactory.createForClass(Variety)
-// The varieties of a member, the approved ones first used by the website.
-VarietySchema.index({ memberId: 1, status: 1 })
+export type ProductDocument = HydratedDocument<Product>
+export const ProductSchema = SchemaFactory.createForClass(Product)
+ProductSchema.index({ memberId: 1, status: 1 })
+ProductSchema.index({ categoryId: 1, status: 1 })
 // The review list of the office, last changed first, with or without a status.
-VarietySchema.index({ updatedAt: -1, _id: -1 })
-VarietySchema.index({ status: 1, updatedAt: -1, _id: -1 })
+ProductSchema.index({ updatedAt: -1, _id: -1 })
+ProductSchema.index({ status: 1, updatedAt: -1, _id: -1 })

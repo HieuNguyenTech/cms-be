@@ -6,8 +6,8 @@ import { CONTACT_PERMISSIONS } from './contact/contact.permissions'
 import { MEDIA_PERMISSIONS } from './media/media.permissions'
 import { MEMBER_PERMISSIONS } from './member/member.permissions'
 import { SETTINGS_PERMISSIONS } from './settings/settings.permissions'
-import { VARIETY_PERMISSIONS } from './variety/variety.permissions'
 import { EVENT_PERMISSIONS } from './event/event.permissions'
+import { PRODUCT_PERMISSIONS } from './product/product.permissions'
 
 /** Every permission in the system. Add the file of each new module here. */
 export const ALL_PERMISSIONS: string[] = [
@@ -19,6 +19,6 @@ export const ALL_PERMISSIONS: string[] = [
   ...Object.values(MEDIA_PERMISSIONS),
   ...Object.values(MEMBER_PERMISSIONS),
   ...Object.values(SETTINGS_PERMISSIONS),
-  ...Object.values(VARIETY_PERMISSIONS),
-  ...Object.values(EVENT_PERMISSIONS)
+  ...Object.values(EVENT_PERMISSIONS),
+  ...Object.values(PRODUCT_PERMISSIONS)
 ]

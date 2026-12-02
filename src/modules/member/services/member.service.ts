@@ -1,13 +1,20 @@
 import { Injectable, NotFoundException, OnApplicationBootstrap } from '@nestjs/common'
+import { instanceToPlain } from 'class-transformer'
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, Model } from 'mongoose'
 import { CacheService } from '@app/core/cache/cache.service'
 import { paginate } from '@app/common/pagination/paginate'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
-import { CreateMemberApplicationDto, MemberQueryDto, UpdateMemberDto } from '../dto/member.dto'
+import {
+  CreateMemberApplicationDto,
+  MemberDirectoryQueryDto,
+  MemberQueryDto,
+  UpdateMemberDto
+} from '../dto/member.dto'
 import { MemberProfileDto } from '../dto/member-profile.dto'
 import { MAX_ATTACHMENTS_SIZE } from '../member.limits'
 import { ApplicantType, Member, MemberAccount, MemberDocument, MemberStatus } from '../schemas/member.schema'
+import { BranchService } from './branch.service'
 import { MemberAccountService } from './member-account.service'
 import { MemberAttachmentStorage } from './member-attachment.storage'
 
@@ -22,6 +29,7 @@ export class MemberService implements OnApplicationBootstrap {
     @InjectModel(Member.name) private readonly memberModel: Model<Member>,
     private readonly storage: MemberAttachmentStorage,
     private readonly accounts: MemberAccountService,
+    private readonly branches: BranchService,
     private readonly cache: CacheService
   ) {}
 
@@ -48,7 +56,7 @@ export class MemberService implements OnApplicationBootstrap {
   async saveOwnProfile(userId: string, profile: MemberProfileDto): Promise<MemberDocument> {
     const { id } = await this.findOwn(userId)
     return this.locked(id, (member) => {
-      member.set('profile', { ...profile })
+      member.set('profile', instanceToPlain(profile))
       return member.save()
     })
   }
@@ -137,11 +145,15 @@ export class MemberService implements OnApplicationBootstrap {
   }
 
   /** The organisations that are members, by name. Individuals are not listed publicly. */
-  directory(query: ListQueryDto): Promise<Paginated<MemberDocument>> {
+  directory(query: MemberDirectoryQueryDto): Promise<Paginated<MemberDocument>> {
     return paginate(this.memberModel, query, {
-      filter: { status: MemberStatus.Approved, applicantType: ApplicantType.Organization },
-      // Public: contact details and the tax code must not be searchable.
-      searchFields: ['name'],
+      filter: {
+        status: MemberStatus.Approved,
+        applicantType: ApplicantType.Organization,
+        ...(query.branch && { branch: query.branch })
+      },
+      // Public: only fields the directory shows. The tax code and private contacts stay unsearchable.
+      searchFields: ['name', 'province'],
       sort: { name: 1 }
     })
   }
@@ -152,8 +164,14 @@ export class MemberService implements OnApplicationBootstrap {
     return member
   }
 
-  /** Approving opens the account of the member; withdrawing the approval closes it. */
+  /** A `branch` must be the name of an existing one; an empty one takes the member out. */
   update(id: string, dto: UpdateMemberDto): Promise<MemberDocument> {
+    if (dto.branch === undefined) return this.save(id, dto)
+    return this.branches.withName(dto.branch, (branch) => this.save(id, { ...dto, branch }))
+  }
+
+  /** Approving opens the account of the member; withdrawing the approval closes it. */
+  private save(id: string, dto: UpdateMemberDto): Promise<MemberDocument> {
     return this.locked(id, async (member) => {
       const wasApproved = member.status === MemberStatus.Approved
       member.set(dto)
@@ -187,6 +205,7 @@ export class MemberService implements OnApplicationBootstrap {
   delete(id: string): Promise<void> {
     return this.locked(id, async (member) => {
       await this.accounts.delete(member)
+      await this.branches.removeOfficer(member.id)
       for (const deletion of this.deletions) await deletion(member.id)
       await member.deleteOne()
       await this.storage.remove(member.attachments)

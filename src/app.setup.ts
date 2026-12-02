@@ -5,11 +5,13 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor'
 import { APP_CONFIG, AppConfig } from './config/app-config'
-import { APPLICATION_BODY_LIMIT } from './modules/member/member.limits'
-import { VARIETY_BODY_LIMIT } from './modules/variety/variety.limits'
+import { APPLICATION_BODY_LIMIT, PROFILE_BODY_LIMIT } from './modules/member/member.limits'
+import { PRODUCT_BODY_LIMIT } from './modules/product/product.limits'
 
 /** Room for a 5 MB file once encoded. */
 const UPLOAD_BODY_LIMIT = 7 * 1024 * 1024
+/** A chunk of a video: 4 MB of file is about 5.4 MB of base64. */
+const VIDEO_CHUNK_BODY_LIMIT = 8 * 1024 * 1024
 
 /** Global HTTP behaviour, shared by the server and the end-to-end tests. */
 export async function setupApp(app: NestFastifyApplication): Promise<void> {
@@ -22,12 +24,15 @@ export async function setupApp(app: NestFastifyApplication): Promise<void> {
     .getHttpAdapter()
     .getInstance()
     .addHook('onRoute', (route) => {
-      const isVarietySave =
-        (route.method === 'POST' && route.url === '/api/member-portal/varieties') ||
-        (route.method === 'PUT' && route.url === '/api/member-portal/varieties/:id')
-      if (isVarietySave) route.bodyLimit = VARIETY_BODY_LIMIT
+      const isProductSave =
+        (route.method === 'POST' && route.url === '/api/member-portal/products') ||
+        (route.method === 'PUT' && route.url === '/api/member-portal/products/:id')
+      if (isProductSave) route.bodyLimit = PRODUCT_BODY_LIMIT
+      if (route.method === 'PUT' && route.url === '/api/member-portal/profile')
+        route.bodyLimit = PROFILE_BODY_LIMIT
       if (route.method !== 'POST') return
       if (route.url === '/api/media') route.bodyLimit = UPLOAD_BODY_LIMIT
+      if (route.url === '/api/media/large/:uploadId/chunk') route.bodyLimit = VIDEO_CHUNK_BODY_LIMIT
       if (route.url === '/api/members/applications') route.bodyLimit = APPLICATION_BODY_LIMIT
     })
 

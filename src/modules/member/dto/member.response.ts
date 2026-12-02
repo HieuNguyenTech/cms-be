@@ -6,6 +6,7 @@ import {
   MemberField,
   MemberStatus
 } from '../schemas/member.schema'
+import { joinedYear, LocalizedProfileText, localizedText } from './member-profile.response'
 
 /** What the applicant gets back. The submitted details are not echoed. */
 export class MemberApplicationResponse {
@@ -25,9 +26,14 @@ export class MemberDirectoryResponse {
   province?: string
   field?: MemberField
   introduction?: string
-  activity?: string
+  activity: LocalizedProfileText
   branch?: string
   approvedAt?: Date
+  joinedYear?: number
+  logo?: string
+  publicPhone?: string
+  publicEmail?: string
+  website?: string
 
   static from(member: MemberDocument): MemberDirectoryResponse {
     return {
@@ -36,9 +42,14 @@ export class MemberDirectoryResponse {
       province: member.province,
       field: member.field,
       introduction: member.introduction,
-      activity: member.profile?.activity,
+      activity: localizedText(member.profile?.activity),
       branch: member.branch,
-      approvedAt: member.approvedAt
+      approvedAt: member.approvedAt,
+      joinedYear: joinedYear(member),
+      logo: member.profile?.logo || undefined,
+      publicPhone: member.profile?.publicPhone || undefined,
+      publicEmail: member.profile?.publicEmail || undefined,
+      website: member.profile?.website || undefined
     }
   }
 }

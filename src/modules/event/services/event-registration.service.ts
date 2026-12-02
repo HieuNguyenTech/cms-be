@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, Model, Types } from 'mongoose'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { paginate } from '@app/common/pagination/paginate'
-import { Paginated } from '@app/common/pagination/pagination'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { MailService } from '@app/core/mail/mail.service'
 import {
   CreateEventRegistrationDto,
@@ -77,6 +77,15 @@ export class EventRegistrationService implements OnModuleInit {
       filter,
       searchFields: ['name', 'organization', 'email'],
       sort: { createdAt: -1 }
+    })
+  }
+
+  /** The events to follow registrations of, latest first. */
+  findEvents(query: ListQueryDto): Promise<Paginated<CalendarEventDocument>> {
+    return paginate(this.eventModel, query, {
+      searchFields: ['title.vi', 'title.en'],
+      sort: { startAt: -1 },
+      select: '-content'
     })
   }
 
