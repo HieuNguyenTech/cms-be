@@ -23,7 +23,13 @@ import {
 import { Member, MemberDocument, MemberStatus } from '../schemas/member.schema'
 
 const DUPLICATE_NAME = 'A branch with this name already exists'
-const MEMBER_SEARCH_FIELDS = ['name', 'representative', 'email', 'phone'] as const
+const MEMBER_SEARCH_FIELDS = [
+  'name',
+  'representative',
+  'profile.representatives.name',
+  'email',
+  'phone'
+] as const
 
 export type CountedBranch = { branch: BranchDocument; memberCount: number }
 

@@ -17,7 +17,11 @@ export interface SpeakerOption extends Speaker {
  */
 function speakerOf(member: MemberDocument): SpeakerOption {
   const organization = member.applicantType === ApplicantType.Organization
-  const representative = member.profile?.representative || member.representative
+  // `profile.representative` and `representative` are what older records have.
+  const representative =
+    member.profile?.representatives?.find((person) => person.name)?.name ||
+    member.profile?.representative ||
+    member.representative
   const business = organization ? member.name : ''
   return {
     memberId: member._id,

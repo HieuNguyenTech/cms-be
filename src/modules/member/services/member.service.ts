@@ -96,7 +96,7 @@ export class MemberService implements OnApplicationBootstrap {
   searchApproved(query: ListQueryDto): Promise<Paginated<MemberDocument>> {
     return paginate(this.memberModel, query, {
       filter: { status: MemberStatus.Approved },
-      searchFields: ['name', 'representative', 'profile.representative'],
+      searchFields: ['name', 'representative', 'profile.representative', 'profile.representatives.name'],
       sort: { name: 1 }
     })
   }
@@ -116,7 +116,6 @@ export class MemberService implements OnApplicationBootstrap {
         applicantType: dto.applicantType,
         name: dto.name,
         taxCode: organization ? dto.taxCode : undefined,
-        representative: organization ? dto.representative : undefined,
         position: dto.position,
         email: dto.email,
         phone: dto.phone,
@@ -139,7 +138,7 @@ export class MemberService implements OnApplicationBootstrap {
     if (applicantType) filter.applicantType = applicantType
     return paginate(this.memberModel, query, {
       filter,
-      searchFields: ['name', 'representative', 'email', 'phone', 'taxCode'],
+      searchFields: ['name', 'representative', 'profile.representatives.name', 'email', 'phone', 'taxCode'],
       sort: { createdAt: -1 }
     })
   }

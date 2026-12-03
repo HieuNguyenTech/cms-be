@@ -88,8 +88,9 @@ export class Member {
   @Prop({ required: true, trim: true, maxlength: 200 })
   name: string
 
-  /** Organisations only, like `representative`. */
+  /** Organisations only. */
   @Prop({ trim: true, maxlength: 20 }) taxCode?: string
+  /** Only on older applications; the representatives are now in `profile`. */
   @Prop({ trim: true, maxlength: 150 }) representative?: string
   @Prop({ trim: true, maxlength: 150 }) position?: string
 
