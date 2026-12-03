@@ -475,7 +475,6 @@ describe('API (e2e)', () => {
           applicantType: 'organization',
           name: 'Seed Co',
           taxCode: '0101234567',
-          representative: 'Ann',
           email: 'ann@example.com',
           phone: '0900000000',
           attachments: [{ filename: 'a.pdf', data: Buffer.from('%PDF-1.4 test').toString('base64') }],
@@ -484,6 +483,10 @@ describe('API (e2e)', () => {
         }
         const { status, body } = await call('POST', '/members/applications', undefined, dto)
         expect(status).toBe(201)
+        if (dto.applicantType === 'organization') {
+          const members = app.get<Model<object>>(getModelToken('Member'))
+          await members.updateOne({ _id: body.data.id }, { profile: { representatives: [{ name: 'Ann' }] } })
+        }
         return body.data.id as string
       }
 
@@ -676,7 +679,6 @@ describe('API (e2e)', () => {
       applicantType: 'organization',
       name: 'Seed Co',
       taxCode: '0101234567',
-      representative: 'Ann',
       email: 'ann@example.com',
       phone: '0900000000',
       province: '',
@@ -801,7 +803,7 @@ describe('API (e2e)', () => {
     })
 
     it('needs no tax code from an individual', async () => {
-      const body = { ...application, applicantType: 'individual', taxCode: '', representative: '' }
+      const body = { ...application, applicantType: 'individual', taxCode: '' }
       expect((await apply(body)).status).toBe(201)
     })
   })
@@ -1057,7 +1059,6 @@ describe('API (e2e)', () => {
         applicantType: 'organization',
         name: email,
         taxCode: '0100000000',
-        representative: 'Q',
         email,
         phone: '0900000000',
         attachments: [{ filename: 'a.pdf', data: pdf }],
@@ -1337,7 +1338,6 @@ describe('API (e2e)', () => {
         applicantType: 'organization',
         name: 'Seed Co',
         taxCode: '0101234567',
-        representative: 'Ann',
         email: 'office@example.com',
         phone: '0900000000',
         attachments: [{ filename: 'a.pdf', data: Buffer.from('%PDF-1.4 test').toString('base64') }],
@@ -1345,6 +1345,8 @@ describe('API (e2e)', () => {
       }
       const { id } = (await call('POST', '/members/applications', undefined, application)).body.data
       await call('PATCH', `/members/${id}`, adminToken, { status: 'approved' })
+      const members = app.get<Model<object>>(getModelToken('Member'))
+      await members.updateOne({ _id: id }, { profile: { representatives: [{ name: 'Ann' }] } })
 
       expect(await found('/members/directory', 'seed')).toBe(1)
       for (const hidden of ['office@', '0101234567', '0900000000', 'Ann']) {

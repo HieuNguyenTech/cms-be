@@ -50,13 +50,6 @@ export class CreateMemberApplicationDto {
   @Length(1, 20)
   taxCode?: string
 
-  /** Required for organisations, ignored for individuals. */
-  @ValidateIf(isOrganization)
-  @Transform(trim)
-  @IsString()
-  @Length(1, 150)
-  representative?: string
-
   @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(150) position?: string
   @Transform(trim) @IsEmail() @MaxLength(254) email: string
   @Transform(trim) @IsString() @Length(1, 30) phone: string
