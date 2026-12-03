@@ -8,7 +8,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017/cms?replicaSet=rs0&directConnection=true
       REDIS_URL: redis://redis:6379
       PORT: 8000
-      MEDIA_ROOT: /app/uploads/media
+      MEDIA_ROOT: /app/uploads
     volumes: ['media-data:/app/uploads']
     ports: ['8000:8000']
     networks:
