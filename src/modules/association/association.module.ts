@@ -23,6 +23,12 @@ import { MediaModule } from '../media/media.module'
 import { ContentPageController } from './controllers/content-page.controller'
 import { ContentPage, ContentPageSchema } from './schemas/content-page.schema'
 import { ContentPageService } from './services/content-page.service'
+import { ProcedurePageController } from './controllers/procedure-page.controller'
+import { ProcedurePage, ProcedurePageSchema } from './schemas/procedure-page.schema'
+import { ProcedurePageService } from './services/procedure-page.service'
+import { CouncilPageController } from './controllers/council-page.controller'
+import { CouncilPage, CouncilPageSchema } from './schemas/council-page.schema'
+import { CouncilPageService } from './services/council-page.service'
 
 @Module({
   imports: [
@@ -34,7 +40,9 @@ import { ContentPageService } from './services/content-page.service'
       { name: Publication.name, schema: PublicationSchema },
       { name: GalleryImage.name, schema: GalleryImageSchema },
       { name: IntroductionCategory.name, schema: IntroductionCategorySchema },
-      { name: ContentPage.name, schema: ContentPageSchema }
+      { name: ContentPage.name, schema: ContentPageSchema },
+      { name: ProcedurePage.name, schema: ProcedurePageSchema },
+      { name: CouncilPage.name, schema: CouncilPageSchema }
     ])
   ],
   controllers: [
@@ -45,8 +53,20 @@ import { ContentPageService } from './services/content-page.service'
     PublicationController,
     IntroductionController,
     IntroductionCategoryController,
-    ContentPageController
+    ContentPageController,
+    ProcedurePageController,
+    CouncilPageController
   ],
-  providers: [BannerService, LogoService, GalleryImageService, VideoService, PublicationService, IntroductionCategoryService, ContentPageService]
+  providers: [
+    BannerService,
+    LogoService,
+    GalleryImageService,
+    VideoService,
+    PublicationService,
+    IntroductionCategoryService,
+    ContentPageService,
+    ProcedurePageService,
+    CouncilPageService
+  ]
 })
 export class AssociationModule {}

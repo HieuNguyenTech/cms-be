@@ -18,6 +18,8 @@ import { ContactModule } from './modules/contact/contact.module'
 import { MediaModule } from './modules/media/media.module'
 import { MemberModule } from './modules/member/member.module'
 import { ProductModule } from './modules/product/product.module'
+import { LegalModule } from './modules/legal/legal.module'
+import { ResearchModule } from './modules/research/research.module'
 
 @Module({
   imports: [
@@ -40,7 +42,9 @@ import { ProductModule } from './modules/product/product.module'
     MediaModule,
     MemberModule,
     EventModule,
-    ProductModule
+    ProductModule,
+    LegalModule,
+    ResearchModule
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
 })
