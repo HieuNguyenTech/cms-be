@@ -42,8 +42,8 @@ export class MediaController {
   @Post('large')
   @RequirePermissions(MEDIA_PERMISSIONS.Manage)
   async startLarge(@Body() dto: StartVideoUploadDto): Promise<{ uploadId: string }> {
-    if (!/^(video\/(mp4|webm|ogg|quicktime)|application\/pdf)$/.test(dto.mimeType)) {
-      throw new BadRequestException('Only MP4, WebM, OGG or MOV videos and PDF files can be uploaded')
+    if (!/^(video\/(mp4|webm|ogg|quicktime)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document))$/.test(dto.mimeType)) {
+      throw new BadRequestException('Only MP4, WebM, OGG or MOV videos, PDF and Word files can be uploaded')
     }
     return { uploadId: await this.mediaService.startVideoUpload(dto) }
   }
