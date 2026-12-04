@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Res } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Res
+} from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { FastifyReply } from 'fastify'
 import type { AuthUser } from '@app/common/auth/auth-user'
@@ -6,6 +18,7 @@ import { CurrentUser } from '@app/common/decorators/current-user.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { sendPdf } from '@app/common/http/send-pdf'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
+import { VisibilityDto } from '../../approval/dto/visibility.dto'
 import { MEMBER_PERMISSIONS } from '../../member/member.permissions'
 import { SaveProductDto } from '../dto/product.dto'
 import { ProductResponse } from '../dto/product.response'
@@ -50,6 +63,18 @@ export class ProductPortalController {
     @Param('id', ParseObjectIdPipe) id: string
   ): Promise<ProductResponse> {
     return ProductResponse.fromReview(await this.productService.submit(user.id, id))
+  }
+
+  /** The owner decides whether an approved product is on the website. */
+  @Patch(':id/visibility')
+  async visibility(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: VisibilityDto
+  ): Promise<ProductResponse> {
+    return ProductResponse.fromReview(
+      await this.productService.setOwnVisibility(user.id, id, dto.isPublished)
+    )
   }
 
   @Delete(':id')

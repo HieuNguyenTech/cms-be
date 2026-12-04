@@ -8,6 +8,7 @@ import { RequirePermissions } from '@app/common/decorators/require-permissions.d
 import { sendPdf } from '@app/common/http/send-pdf'
 import { Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
+import { VisibilityDto } from '../../approval/dto/visibility.dto'
 import { ProductQueryDto, PublicProductQueryDto, ReviewProductDto } from '../dto/product.dto'
 import { ProductResponse, PublicProductResponse } from '../dto/product.response'
 import { PRODUCT_PERMISSIONS } from '../product.permissions'
@@ -62,6 +63,16 @@ export class ProductController {
     @CurrentUser() user: AuthUser
   ): Promise<ProductResponse> {
     return ProductResponse.fromReview(await this.productService.review(id, dto, user.id))
+  }
+
+  @ApiBearerAuth()
+  @Patch('manage/:id/visibility')
+  @RequirePermissions(PRODUCT_PERMISSIONS.Manage)
+  async visibility(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: VisibilityDto
+  ): Promise<ProductResponse> {
+    return ProductResponse.fromReview(await this.productService.setVisibility(id, dto.isPublished))
   }
 
   @ApiBearerAuth()

@@ -1,6 +1,8 @@
 import { applyDecorators } from '@nestjs/common'
 import { Transform, Type } from 'class-transformer'
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEmail,
   IsInt,
   IsObject,
@@ -54,6 +56,15 @@ export class ContactSettingsDto {
   email?: string
 
   @Url() website?: string
+  @Url() mapUrl?: string
+  @Text(4000) mapEmbed?: string
+}
+
+export class SocialLinkDto {
+  @Transform(trim) @IsString() @MaxLength(30) icon: string
+
+  /** A link, an email or a phone number. */
+  @Transform(trim) @IsString() @MaxLength(2000) url: string
 }
 
 export class SiteSettingsDto {
@@ -67,6 +78,13 @@ export class SiteSettingsDto {
   @Url() logoUrl?: string
   @Url() facebookUrl?: string
   @Url() youtubeUrl?: string
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @ValidateNested({ each: true })
+  @Type(() => SocialLinkDto)
+  socialLinks?: SocialLinkDto[]
 }
 
 export class MailSettingsDto {

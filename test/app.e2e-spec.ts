@@ -1102,6 +1102,10 @@ describe('API (e2e)', () => {
       expect((await call('GET', '/products/manage', adminToken)).body.meta.total).toBe(1)
       expect((await call('PATCH', `/products/manage/${id}`, member.token, review)).status).toBe(403)
       expect((await call('PATCH', `/products/manage/${id}`, adminToken, review)).status).toBe(200)
+      // Approval alone shows nothing: the owner publishes.
+      expect(await download(`/products/${id}/document`)).toBe(404)
+      const visibility = `/member-portal/products/${id}/visibility`
+      expect((await call('PATCH', visibility, member.token, { isPublished: true })).status).toBe(200)
       const [listed] = await publicList(member.id)
       expect(listed).toMatchObject({ code: variety.code, documentName: 'Quyết định.pdf' })
       expect(listed).not.toHaveProperty('status')

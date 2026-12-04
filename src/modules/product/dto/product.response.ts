@@ -67,6 +67,8 @@ export class PublicProductResponse {
 export class ProductResponse extends PublicProductResponse {
   status: ProductStatus
   rejectReason?: string
+  /** Only counts once approved. */
+  isPublished: boolean
   revision: number
   updatedAt: Date
 
@@ -75,6 +77,7 @@ export class ProductResponse extends PublicProductResponse {
       ...PublicProductResponse.from(product, ownerName, categoryName),
       status: product.status,
       rejectReason: product.rejectReason,
+      isPublished: product.isPublished !== false,
       revision: product.revision,
       updatedAt: product.updatedAt
     }
