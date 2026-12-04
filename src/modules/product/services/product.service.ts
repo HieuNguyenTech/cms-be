@@ -17,6 +17,12 @@ import { Product, ProductDocument, ProductStatus } from '../schemas/product.sche
 import { ProductCategoryService } from './product-category.service'
 import { ProductDocumentStorage } from './product-document.storage'
 
+import { ApprovalRef, ApprovalStatus, ApprovalType } from '../../approval/approval.types'
+import { ApprovalService } from '../../approval/services/approval.service'
+import { PRODUCT_PERMISSIONS } from '../product.permissions'
+
+import { ProductResponse } from '../dto/product.response'
+
 const SEARCH_FIELDS = ['name', 'code', 'species', 'author', 'decisionNumber'] as const
 
 /** The optional fields: one left out of a save is removed. */
@@ -41,11 +47,49 @@ export class ProductService implements OnModuleInit {
     @InjectModel(Product.name) private readonly productModel: Model<Product>,
     private readonly memberService: MemberService,
     private readonly categoryService: ProductCategoryService,
-    private readonly storage: ProductDocumentStorage
+    private readonly storage: ProductDocumentStorage,
+    private readonly approvals: ApprovalService
   ) {}
 
   onModuleInit() {
     this.memberService.registerDeletion((memberId) => this.deleteOfMember(memberId))
+    this.approvals.register({
+      type: ApprovalType.Product,
+      permission: PRODUCT_PERMISSIONS.Manage,
+      prepare: async (userId, id) => {
+        const member = await this.memberService.findOwn(userId)
+        const product = await this.findOwn(userId, id)
+        if (product.status === ProductStatus.Approved || product.status === ProductStatus.Pending) {
+          throw new ConflictException('Only a draft can be submitted')
+        }
+        return {
+          targetId: id,
+          key: id,
+          memberId: member.id as string,
+          memberName: member.name,
+          title: product.name,
+          revision: product.revision
+        }
+      },
+      record: async ({ targetId }) => {
+        const product = await this.findById(targetId)
+        const { owners, categories } = await this.names([product])
+        return ProductResponse.fromReview(
+          product,
+          owners.get(product.memberId.toString()),
+          categories.get(product.categoryId.toString())
+        )
+      },
+      submitted: (ref) => this.setStatus(ref, ProductStatus.Pending),
+      withdrawn: (ref) => this.setStatus(ref, ProductStatus.Draft),
+      approve: async ({ targetId, revision }) => {
+        await this.applyReview(targetId, { status: ProductStatus.Approved, revision: revision! })
+      },
+      reject: async ({ targetId, revision }, rejectReason) => {
+        const review = { status: ProductStatus.Rejected, revision: revision!, rejectReason }
+        await this.applyReview(targetId, review)
+      }
+    })
   }
 
   // The owner. Every method finds the member by the account, never by a value of the request.
@@ -76,9 +120,14 @@ export class ProductService implements OnModuleInit {
     }
   }
 
-  /** A change makes the product a draft again: it is off the website until it is submitted and approved. */
+  /** A change makes a rejected product a draft again. An approved or waiting one takes none. */
   async update(userId: string, id: string, dto: SaveProductDto): Promise<ProductDocument> {
-    const product = await this.findOwn(userId, id)
+    await this.findOwn(userId, id)
+    return this.approvals.locked(ApprovalType.Product, id, () => this.saveOwn(userId, id, dto))
+  }
+
+  private async saveOwn(userId: string, id: string, dto: SaveProductDto): Promise<ProductDocument> {
+    const product = await this.findEditable(userId, id)
     await this.checkCategory(dto.categoryId)
     const previous = product.document
     const { document: upload, removeDocument, ...fields } = dto
@@ -100,18 +149,17 @@ export class ProductService implements OnModuleInit {
     return product
   }
 
-  /** Sends a draft to the office. The revision is the one that the reviewer will read. */
+  /** Sends a draft to the office. */
   async submit(userId: string, id: string): Promise<ProductDocument> {
-    const product = await this.findOwn(userId, id)
-    if (product.status !== ProductStatus.Draft) {
-      throw new ConflictException('Only a draft can be submitted')
-    }
-    product.set({ status: ProductStatus.Pending })
-    return product.save()
+    await this.approvals.submit(userId, ApprovalType.Product, id)
+    return this.findById(id)
   }
 
   async deleteOwn(userId: string, id: string): Promise<void> {
-    await this.remove(await this.findOwn(userId, id))
+    await this.findOwn(userId, id)
+    await this.approvals.locked(ApprovalType.Product, id, async () => {
+      await this.remove(await this.findEditable(userId, id))
+    })
   }
 
   // The office.
@@ -132,7 +180,18 @@ export class ProductService implements OnModuleInit {
     return product
   }
 
-  async review(id: string, { status, revision, rejectReason }: ReviewProductDto): Promise<ProductDocument> {
+  /** A review from the page of the products, which also closes the waiting request. */
+  async review(id: string, dto: ReviewProductDto, reviewerId: string): Promise<ProductDocument> {
+    const product = await this.applyReview(id, dto)
+    const status = dto.status === ProductStatus.Approved ? ApprovalStatus.Approved : ApprovalStatus.Rejected
+    await this.approvals.settle(ApprovalType.Product, id, status, reviewerId, dto.rejectReason)
+    return product
+  }
+
+  private async applyReview(
+    id: string,
+    { status, revision, rejectReason }: ReviewProductDto
+  ): Promise<ProductDocument> {
     const rejected = status === ProductStatus.Rejected
     // One operation: a change by the owner at the same moment cannot slip into the approval.
     const reviewed = await this.productModel
@@ -231,8 +290,28 @@ export class ProductService implements OnModuleInit {
     return member
   }
 
+  private async findEditable(userId: string, id: string): Promise<ProductDocument> {
+    const product = await this.findOwn(userId, id)
+    if (product.status === ProductStatus.Approved) {
+      throw new ConflictException('This product is approved and can no longer be changed')
+    }
+    if (product.status === ProductStatus.Pending) {
+      throw new ConflictException('Withdraw the request before making changes')
+    }
+    return product
+  }
+
+  private async setStatus({ targetId }: ApprovalRef, status: ProductStatus): Promise<void> {
+    await this.productModel.updateOne(
+      { _id: targetId },
+      { $set: { status }, $unset: { rejectReason: 1 } },
+      { timestamps: status === ProductStatus.Pending }
+    )
+  }
+
   private async remove(product: ProductDocument): Promise<void> {
     await product.deleteOne()
+    await this.approvals.discard(ApprovalType.Product, product.id as string)
     if (product.document) await this.storage.remove([product.document])
   }
 

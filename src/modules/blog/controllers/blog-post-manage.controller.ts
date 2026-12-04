@@ -1,4 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common'
+import { ApprovalType } from '../../approval/approval.types'
+import { readApprovals, type RecordApproval } from '../../approval/record-approval'
+import { ApprovalService } from '../../approval/services/approval.service'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { Paginated } from '@app/common/pagination/pagination'
@@ -14,12 +17,18 @@ import { BlogPostService } from '../services/blog-post.service'
 @Controller('blog/manage/posts')
 @RequirePermissions(BLOG_PERMISSIONS.Manage)
 export class BlogPostManageController {
-  constructor(private readonly postService: BlogPostService) {}
+  constructor(
+    private readonly postService: BlogPostService,
+    private readonly approvals: ApprovalService
+  ) {}
 
   @Get()
-  async list(@Query() query: ManageBlogPostQueryDto): Promise<Paginated<BlogPostSummaryResponse>> {
+  async list(
+    @Query() query: ManageBlogPostQueryDto
+  ): Promise<Paginated<BlogPostSummaryResponse & RecordApproval>> {
     const page = await this.postService.findPage(query)
-    return page.map((post) => BlogPostSummaryResponse.from(post))
+    const approval = await readApprovals(this.approvals, ApprovalType.Blog, page.items)
+    return page.map((post) => ({ ...BlogPostSummaryResponse.from(post), ...approval(post) }))
   }
 
   @Get(':id')

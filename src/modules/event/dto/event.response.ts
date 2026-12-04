@@ -18,6 +18,8 @@ const isRegistrationOpen = (event: CalendarEventDocument): boolean =>
 /** An event in a list or calendar: what a card needs, without the content. */
 export class EventSummaryResponse {
   id: string
+  /** Set once the request of its member was approved. */
+  approvedAt?: Date
   status: EventStatus
   title: LocalizedText
   slug: LocalizedText
@@ -34,6 +36,7 @@ export class EventSummaryResponse {
   static from(event: CalendarEventDocument): EventSummaryResponse {
     return {
       id: event.id as string,
+      approvedAt: event.approvedAt,
       status: event.status,
       title: localized(event.title),
       slug: localized(event.slug),
@@ -78,12 +81,18 @@ export class RegistrationEventResponse {
 }
 
 export class SpeakerResponse {
-  memberId: string
+  memberId?: string
   name: string
   organization: LocalizedText
+  avatarUrl?: string
 
-  static from({ memberId, name, organization }: Speaker): SpeakerResponse {
-    return { memberId: memberId.toString(), name, organization: localized(organization) }
+  static from({ memberId, name, organization, avatarUrl }: Speaker): SpeakerResponse {
+    return {
+      ...(memberId && { memberId: memberId.toString() }),
+      name,
+      organization: localized(organization),
+      ...(avatarUrl && { avatarUrl })
+    }
   }
 }
 

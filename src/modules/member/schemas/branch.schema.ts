@@ -30,7 +30,7 @@ export class BranchOfficer {
 
 export const BranchOfficerSchema = SchemaFactory.createForClass(BranchOfficer)
 
-/** A branch of the association. A member belongs to it through `Member.branch`, which holds its name. */
+/** A branch of the association. A member belongs to it through `Member.branches`, which holds the names. */
 @Schema({ timestamps: true, versionKey: false })
 export class Branch {
   createdAt: Date

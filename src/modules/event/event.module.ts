@@ -12,8 +12,15 @@ import { EventRegistrationService } from './services/event-registration.service'
 import { EventSpeakerService } from './services/event-speaker.service'
 import { EventService } from './services/event.service'
 
+import { ApprovalModule } from '../approval/approval.module'
+
+import { EventPortalController } from './controllers/event-portal.controller'
+
+import { EventPortalService } from './services/event-portal.service'
+
 @Module({
   imports: [
+    ApprovalModule,
     MediaModule,
     MemberModule,
     MongooseModule.forFeature([
@@ -22,11 +29,12 @@ import { EventService } from './services/event.service'
     ])
   ],
   controllers: [
+    EventPortalController,
     EventManageController,
     EventController,
     EventRegistrationController,
     EventRegistrationListController
   ],
-  providers: [EventService, EventSpeakerService, EventRegistrationService]
+  providers: [EventPortalService, EventService, EventSpeakerService, EventRegistrationService]
 })
 export class EventModule {}

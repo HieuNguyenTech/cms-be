@@ -1,0 +1,69 @@
+import { Injectable, OnModuleInit } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { Model } from 'mongoose'
+import { BlogPostResponse } from '../dto/blog-post.response'
+import { ApprovalType } from '../../approval/approval.types'
+import { OwnedContent } from '../../approval/owned-content'
+import { ApprovalService } from '../../approval/services/approval.service'
+import { MemberService } from '../../member/services/member.service'
+import { BLOG_PERMISSIONS } from '../blog.permissions'
+import { CreateOwnBlogPostDto, UpdateOwnBlogPostDto } from '../dto/blog-portal.dto'
+import { BlogPost, BlogPostDocument, BlogPostStatus } from '../schemas/blog-post.schema'
+import { BlogPostService } from './blog-post.service'
+
+/** What a signed-in member writes themselves. */
+@Injectable()
+export class BlogPortalService implements OnModuleInit {
+  private owned: OwnedContent<BlogPost>
+
+  constructor(
+    @InjectModel(BlogPost.name) private readonly model: Model<BlogPost>,
+    private readonly posts: BlogPostService,
+    private readonly members: MemberService,
+    private readonly approvals: ApprovalService
+  ) {}
+
+  onModuleInit() {
+    this.owned = new OwnedContent<BlogPost>(this.model, this.members, this.approvals, {
+      type: ApprovalType.Blog,
+      permission: BLOG_PERMISSIONS.Manage,
+      name: 'Blog post',
+      title: (post) => post.title.vi || post.title.en || '',
+      isApproved: (post) => Boolean(post.approvedAt) || post.status === BlogPostStatus.Published,
+      approve: (post) => {
+        post.approvedAt = new Date()
+      },
+      show: (post, isPublished) => {
+        // One that the office published has no date yet: without it, hiding would reopen it.
+        post.approvedAt ??= new Date()
+        post.status = isPublished ? BlogPostStatus.Published : BlogPostStatus.Draft
+      },
+      view: async (post) => BlogPostResponse.fromDetail(await this.posts.detail(post)),
+      remove: (id) => this.posts.delete(id)
+    })
+  }
+
+  findList(userId: string): Promise<BlogPostDocument[]> {
+    return this.owned.findList(userId)
+  }
+
+  findOne(userId: string, id: string): Promise<BlogPostDocument> {
+    return this.owned.findOne(userId, id)
+  }
+
+  async create(userId: string, dto: CreateOwnBlogPostDto): Promise<BlogPostDocument> {
+    return this.posts.create(dto, await this.owned.memberId(userId))
+  }
+
+  update(userId: string, id: string, dto: UpdateOwnBlogPostDto): Promise<BlogPostDocument> {
+    return this.owned.change(userId, id, () => this.posts.update(id, dto))
+  }
+
+  setVisibility(userId: string, id: string, isPublished: boolean): Promise<BlogPostDocument> {
+    return this.owned.setVisibility(userId, id, isPublished)
+  }
+
+  delete(userId: string, id: string): Promise<void> {
+    return this.owned.delete(userId, id)
+  }
+}

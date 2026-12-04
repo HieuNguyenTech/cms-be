@@ -5,6 +5,7 @@ import { ConfigModule } from './config/config.module'
 import { CacheModule } from './core/cache/cache.module'
 import { DatabaseModule } from './core/database/database.module'
 import { MailModule } from './core/mail/mail.module'
+import { ApprovalModule } from './modules/approval/approval.module'
 import { AssociationModule } from './modules/association/association.module'
 import { AuthModule } from './modules/auth/auth.module'
 import { BlogModule } from './modules/blog/blog.module'
@@ -44,7 +45,8 @@ import { ResearchModule } from './modules/research/research.module'
     EventModule,
     ProductModule,
     LegalModule,
-    ResearchModule
+    ResearchModule,
+    ApprovalModule
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
 })

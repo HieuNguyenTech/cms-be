@@ -5,6 +5,7 @@ import { getModelToken } from '@nestjs/mongoose'
 import { Test } from '@nestjs/testing'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { Model } from 'mongoose'
+import { io } from 'socket.io-client'
 import { AppModule } from '@app/app.module'
 import { setupApp } from '@app/app.setup'
 import { CacheService } from '@app/core/cache/cache.service'
@@ -543,13 +544,19 @@ describe('API (e2e)', () => {
         ])
       })
 
+      it('takes a speaker written in by hand, with a picture', async () => {
+        const guest = { name: 'Guest', organization: text('Lab'), avatarUrl: 'http://localhost/guest.png' }
+        const { id } = await createEvent({ speakers: [guest] })
+        expect(await speakersOf(id)).toEqual([guest])
+      })
+
       it('refuses a speaker who is not an approved member', async () => {
         const pending = await applyAs({})
         const { id } = await createEvent()
         for (const speaker of [
           { memberId: pending },
           { memberId: '000000000000000000000000' },
-          { name: 'Guest' }
+          { organization: text('No name') }
         ]) {
           const response = await call('PATCH', `/events/${id}`, adminToken, { speakers: [speaker] })
           expect(response.status).toBe(400)
@@ -827,7 +834,7 @@ describe('API (e2e)', () => {
     const names = async (url: string) =>
       (await call('GET', url, adminToken)).body.data.map((item: { name: string }) => item.name)
     const branchOf = async (memberId: string) =>
-      (await call('GET', `/members/${memberId}`, adminToken)).body.data.branch
+      (await call('GET', `/members/${memberId}`, adminToken)).body.data.branches
 
     it('needs the permissions of the members', async () => {
       expect((await call('GET', '/branches')).status).toBe(401)
@@ -896,7 +903,7 @@ describe('API (e2e)', () => {
       expect((await patch({ leader: null })).body.data).not.toHaveProperty('leader')
     })
 
-    it('gathers members, moving them from one branch to another', async () => {
+    it('gathers members, who may be in several branches', async () => {
       const north = await create('North')
       const south = await create('South')
       const [ann, bo, pending] = [await join('Ann'), await join('Bo'), await join('Cy', false)]
@@ -907,29 +914,29 @@ describe('API (e2e)', () => {
       expect(await names(`/branches/${north}/members`)).toEqual([])
       expect((await add(north, [ann, bo])).body.data.memberCount).toBe(2)
       expect((await add(south, [bo])).body.data.memberCount).toBe(1)
-      expect(await names(`/branches/${north}/members`)).toEqual(['Ann'])
-      expect(await names(`/branches/${north}/candidates`)).toEqual(['Bo'])
+      expect(await names(`/branches/${north}/members`)).toEqual(['Ann', 'Bo'])
+      expect(await names(`/branches/${north}/candidates`)).toEqual([])
       expect(await names(`/branches/${north}/candidates?search=ann`)).toEqual([])
 
-      expect((await call('DELETE', `/branches/${north}/members/${bo}`, adminToken)).status).toBe(404)
       expect((await call('DELETE', `/branches/${south}/members/${bo}`, adminToken)).status).toBe(200)
-      expect(await branchOf(bo)).toBeUndefined()
+      expect((await call('DELETE', `/branches/${south}/members/${bo}`, adminToken)).status).toBe(404)
+      expect(await branchOf(bo)).toEqual(['North'])
     })
 
     it('follows a rename, and is deleted only once empty', async () => {
       const id = await create('North')
       const member = await join('Ann')
-      await call('PATCH', `/members/${member}`, adminToken, { branch: 'north' })
-      expect(await branchOf(member)).toBe('North')
+      await call('PATCH', `/members/${member}`, adminToken, { branches: ['north'] })
+      expect(await branchOf(member)).toEqual(['North'])
 
       await call('PATCH', `/branches/${id}`, adminToken, { name: 'Northern' })
-      expect(await branchOf(member)).toBe('Northern')
+      expect(await branchOf(member)).toEqual(['Northern'])
       expect((await call('DELETE', `/branches/${id}`, adminToken)).status).toBe(409)
 
-      await call('PATCH', `/members/${member}`, adminToken, { branch: '' })
-      expect(await branchOf(member)).toBeFalsy()
+      await call('PATCH', `/members/${member}`, adminToken, { branches: [] })
+      expect(await branchOf(member)).toEqual([])
       expect((await call('DELETE', `/branches/${id}`, adminToken)).status).toBe(200)
-      const gone = { branch: 'Northern' }
+      const gone = { branches: ['Northern'] }
       expect((await call('PATCH', `/members/${member}`, adminToken, gone)).status).toBe(400)
     })
 
@@ -1068,7 +1075,7 @@ describe('API (e2e)', () => {
       const { id } = (await call('POST', '/members/applications', undefined, body)).body.data
       // Refused as a duplicate from the second member on, which is fine.
       await call('POST', '/branches', adminToken, { name: 'Sông Hồng' })
-      await call('PATCH', `/members/${id}`, adminToken, { status: 'approved', branch: 'Sông Hồng' })
+      await call('PATCH', `/members/${id}`, adminToken, { status: 'approved', branches: ['Sông Hồng'] })
       const password = /Mật khẩu tạm: (\S+)/.exec(mail.sent.at(-1)!.text)![1]
       const token = (await login({ email, password })).accessToken
       return { id: id as string, token }
@@ -1077,7 +1084,7 @@ describe('API (e2e)', () => {
       (await call('GET', `/products?memberId=${memberId}`)).body.data
     const download = async (url: string) => (await app.inject({ url: `/api${url}` })).statusCode
 
-    it('shows a product only after its approval, and hides it again after a change', async () => {
+    it('shows a product only after its approval, and locks it from then on', async () => {
       const member = await join('a@example.com')
       const created = await call('POST', '/member-portal/products', member.token, variety)
       expect(created.body.data).toMatchObject({ status: 'draft', revision: 1 })
@@ -1101,13 +1108,28 @@ describe('API (e2e)', () => {
       expect(await download(`/products/${id}/document`)).toBe(200)
 
       const changed = { ...variety, name: 'Changed', document: undefined }
-      await call('PUT', `/member-portal/products/${id}`, member.token, changed)
-      expect(await publicList(member.id)).toEqual([])
-      const own = (await call('GET', '/member-portal/products', member.token)).body.data
-      expect(own[0]).toMatchObject({ status: 'draft', revision: 2 })
-      await call('POST', `/member-portal/products/${id}/submit`, member.token)
-      // The reviewer read the older content.
+      const url = `/member-portal/products/${id}`
+      expect((await call('PUT', url, member.token, changed)).status).toBe(409)
+      expect((await call('DELETE', url, member.token)).status).toBe(409)
+      expect(await publicList(member.id)).toHaveLength(1)
+    })
+
+    it('refuses a review of content that the owner has since changed', async () => {
+      const member = await join('a@example.com')
+      const { id } = (await call('POST', '/member-portal/products', member.token, variety)).body.data
+      const url = `/member-portal/products/${id}`
+      await call('POST', `${url}/submit`, member.token)
+      const changed = { ...variety, name: 'Changed', document: undefined }
+      expect((await call('PUT', url, member.token, changed)).status).toBe(409)
+      const [request] = (await call('GET', '/member-portal/approvals', member.token)).body.data
+      expect((await call('DELETE', `/member-portal/approvals/${request.id}`, member.token)).status).toBe(200)
+      expect((await call('PUT', url, member.token, changed)).body.data).toMatchObject({ revision: 2 })
+      await call('POST', `${url}/submit`, member.token)
+      const review = { status: 'approved', revision: 1 }
       expect((await call('PATCH', `/products/manage/${id}`, adminToken, review)).status).toBe(409)
+      // A review on the page of the products closes the waiting request too.
+      await call('PATCH', `/products/manage/${id}`, adminToken, { ...review, revision: 2 })
+      expect((await call('GET', '/approvals', adminToken)).body.meta.total).toBe(0)
     })
 
     it('keeps members away from each other', async () => {
@@ -1151,7 +1173,7 @@ describe('API (e2e)', () => {
       const { data } = (await call('GET', `/members/directory/${member.id}`)).body
       expect(data).toMatchObject({
         profile: { ...profile, activity: { vi: '', en: '' }, representatives: [] },
-        branch: 'Sông Hồng',
+        branches: ['Sông Hồng'],
         related: [{ id: other.id }]
       })
       expect(JSON.stringify(data)).not.toContain('a@example.com"},')
@@ -1164,6 +1186,221 @@ describe('API (e2e)', () => {
     it('lets organisations only publish', async () => {
       const person = await join('c@example.com', { applicantType: 'individual' })
       expect((await call('POST', '/member-portal/products', person.token, variety)).status).toBe(400)
+    })
+  })
+
+  describe('approvals', () => {
+    const pdf = Buffer.from('%PDF-1.4 application').toString('base64')
+    const text = (value: string) => ({ vi: value, en: value })
+    let categoryId: string
+
+    beforeEach(async () => {
+      const category = { name: text('News'), slug: text('news') }
+      categoryId = (await call('POST', '/blog/categories', adminToken, category)).body.data.id
+    })
+
+    const join = async (email: string) => {
+      const application = {
+        applicantType: 'individual',
+        name: email,
+        email,
+        phone: '0900000000',
+        attachments: [{ filename: 'a.pdf', data: pdf }],
+        agreeToCharter: true
+      }
+      const { id } = (await call('POST', '/members/applications', undefined, application)).body.data
+      await call('PATCH', `/members/${id}`, adminToken, { status: 'approved' })
+      const password = /Mật khẩu tạm: (\S+)/.exec(mail.sent.at(-1)!.text)![1]
+      return { id: id as string, token: (await login({ email, password })).accessToken }
+    }
+
+    const write = async (token: string, slug = 'mine') => {
+      const post = { categoryId, title: text('Mine'), slug: text(slug) }
+      const created = await call('POST', '/member-portal/blog-posts', token, post)
+      expect(created.status).toBe(201)
+      return created.body.data.id as string
+    }
+
+    const send = (token: string, type: string, targetId: string) =>
+      call('POST', '/member-portal/approvals', token, { type, targetId })
+
+    const decide = (id: string, body: object, token = adminToken) =>
+      call('PATCH', `/approvals/${id}`, token, body)
+
+    it('rejects with a reason the member reads, then approves and locks', async () => {
+      const member = await join('a@example.com')
+      const other = await join('b@example.com')
+      const id = await write(member.token)
+      const url = `/member-portal/blog-posts/${id}`
+      expect((await send(other.token, 'blog', id)).status).toBe(404)
+
+      const first = await send(member.token, 'blog', id)
+      expect(first.body.data).toMatchObject({ status: 'pending', title: 'Mine' })
+      expect((await send(member.token, 'blog', id)).status).toBe(409)
+      expect((await call('PATCH', url, member.token, { title: text('New') })).status).toBe(409)
+      expect((await call('GET', '/approvals/summary', adminToken)).body.data).toMatchObject({ blog: 1 })
+
+      expect((await decide(first.body.data.id, { status: 'rejected' })).status).toBe(400)
+      expect((await decide(first.body.data.id, { status: 'approved' }, member.token)).status).toBe(403)
+      await decide(first.body.data.id, { status: 'rejected', reason: 'Add a picture' })
+      const [seen] = (await call('GET', '/member-portal/approvals', member.token)).body.data
+      expect(seen).toMatchObject({ status: 'rejected', reason: 'Add a picture' })
+      expect((await decide(seen.id, { status: 'approved' })).status).toBe(409)
+
+      const opened = await call('GET', `/approvals/${seen.id}/review`, adminToken)
+      expect(opened.body.data).toMatchObject({
+        record: { id, title: text('Mine') },
+        history: [{ status: 'rejected', reason: 'Add a picture' }]
+      })
+      expect(opened.body.data.history[0].reviewerName).not.toBe('')
+      expect((await call('GET', `/approvals/${seen.id}/review`, member.token)).status).toBe(403)
+
+      expect((await call('PATCH', url, member.token, { title: text('New') })).status).toBe(200)
+      expect((await call('PATCH', url, member.token, { status: 'published' })).status).toBe(400)
+      const second = (await send(member.token, 'blog', id)).body.data
+      const show = (isPublished: boolean, token = member.token) =>
+        call('PATCH', `${url}/visibility`, token, { isPublished })
+      expect((await show(true)).status).toBe(409)
+      expect((await decide(second.id, { status: 'approved' })).status).toBe(200)
+      // Approving records the decision only: the owner shows and hides it.
+      expect((await call('GET', `/blog/posts/${id}`)).status).toBe(404)
+      expect((await show(true, other.token)).status).toBe(404)
+      expect((await show(true)).status).toBe(200)
+      expect((await call('GET', `/blog/posts/${id}`)).status).toBe(200)
+      expect((await show(false)).status).toBe(200)
+      expect((await call('GET', `/blog/posts/${id}`)).status).toBe(404)
+      expect((await call('PATCH', url, member.token, { title: text('Late') })).status).toBe(409)
+      expect((await call('DELETE', url, member.token)).status).toBe(409)
+      expect((await send(member.token, 'blog', id)).status).toBe(409)
+    })
+
+    it('publishes events and research projects, and puts a member into a branch', async () => {
+      const member = await join('a@example.com')
+      const event = {
+        title: text('Fair'),
+        slug: text('fair'),
+        startAt: '2027-01-01T08:00:00Z',
+        endAt: '2027-01-01T10:00:00Z'
+      }
+      const eventId = (await call('POST', '/member-portal/events', member.token, event)).body.data.id
+      const project = { title: text('Rice') }
+      const created = await call('POST', '/member-portal/research-projects', member.token, project)
+      expect(created.body.data).toMatchObject({ approvalStatus: 'draft' })
+      expect((await call('GET', '/research/projects/manage', adminToken)).body.meta.total).toBe(0)
+      const branch = (await call('POST', '/branches', adminToken, { name: 'Sông Hồng' })).body.data
+
+      for (const [type, targetId] of [
+        ['event', eventId],
+        ['research', created.body.data.id],
+        ['branch_join', branch.id]
+      ]) {
+        const sent = await send(member.token, type, targetId)
+        expect(sent.status).toBe(201)
+        expect((await decide(sent.body.data.id, { status: 'approved' })).status).toBe(200)
+      }
+      const mine = '/member-portal/approvals'
+      const own = (await call('GET', `${mine}?status=approved&type=event`, member.token)).body.data
+      expect(own).toHaveLength(1)
+      const read = await call('GET', `${mine}/${own[0].id}/review`, member.token)
+      expect(read.body.data.record).not.toBeNull()
+      expect(read.body.data.history[0].reviewerName).toBe('')
+      const other = await join('b@example.com')
+      expect((await call('GET', `${mine}/${own[0].id}/review`, other.token)).status).toBe(404)
+      expect((await call('GET', `${mine}/summary`, member.token)).body.data.event).toBe(0)
+
+      for (const item of (await call('GET', '/approvals?status=approved', adminToken)).body.data) {
+        const opened = await call('GET', `/approvals/${item.id}/review`, adminToken)
+        expect(opened.body.data.record).not.toBeNull()
+      }
+      expect((await call('GET', `/events/${eventId}`)).status).toBe(404)
+      expect((await call('GET', '/research/projects')).body.data).toHaveLength(0)
+      for (const path of [`events/${eventId}`, `research-projects/${created.body.data.id}`]) {
+        const url = `/member-portal/${path}/visibility`
+        expect((await call('PATCH', url, member.token, { isPublished: true })).status).toBe(200)
+      }
+      expect((await call('GET', `/events/${eventId}`)).status).toBe(200)
+      expect((await call('GET', '/research/projects')).body.data).toHaveLength(1)
+      expect((await call('GET', `/members/${member.id}`, adminToken)).body.data.branches).toEqual([
+        'Sông Hồng'
+      ])
+    })
+
+    it('shows the office only the types it may decide, and drops what is deleted', async () => {
+      const member = await join('a@example.com')
+      const id = await write(member.token)
+      const sent = (await send(member.token, 'blog', id)).body.data
+      await createStaff([await createRole('events', ['event:manage'])])
+      const staff = (await login(STAFF)).accessToken
+      expect((await call('GET', '/approvals', staff)).body.meta.total).toBe(0)
+      expect((await call('GET', '/approvals?type=blog', staff)).body.meta.total).toBe(0)
+      expect((await decide(sent.id, { status: 'approved' }, staff)).status).toBe(403)
+      expect((await call('GET', '/approvals', member.token)).status).toBe(403)
+
+      await call('DELETE', `/members/${member.id}`, adminToken)
+      expect((await call('GET', '/approvals', adminToken)).body.meta.total).toBe(0)
+      expect((await call('GET', `/blog/manage/posts/${id}`, adminToken)).status).toBe(404)
+    })
+
+    it('needs no review of research written by someone who may approve', async () => {
+      const url = '/research/projects/manage'
+      const created = await call('POST', url, adminToken, { title: text('Maize'), isPublished: true })
+      expect(created.body.data).toMatchObject({ approvalStatus: 'approved' })
+      const { id } = created.body.data
+      const edited = await call('PATCH', `${url}/${id}`, adminToken, { leader: 'A' })
+      expect(edited.body.data).toMatchObject({ approvalStatus: 'approved' })
+      expect((await call('GET', '/research/projects')).body.data).toHaveLength(1)
+
+      await createStaff([await createRole('editors', ['research:manage'])])
+      const staff = (await login(STAFF)).accessToken
+      const changed = await call('PATCH', `${url}/${id}`, staff, { leader: 'B' })
+      expect(changed.body.data).toMatchObject({ approvalStatus: 'pending' })
+      const waiting = await call('POST', url, staff, { title: text('Bean') })
+      expect(waiting.body.data).toMatchObject({ approvalStatus: 'pending' })
+    })
+
+    it('takes images and PDF files of members, by their content', async () => {
+      const member = await join('a@example.com')
+      const upload = (data: string) =>
+        call('POST', '/member-portal/media', member.token, {
+          filename: 'x.html',
+          data: Buffer.from(data, 'latin1').toString('base64')
+        })
+      const stored = await upload('%PDF-1.4 x')
+      expect(stored.body.data).toMatchObject({ mimeType: 'application/pdf', originalName: 'x.pdf' })
+      expect((await upload('<script>alert(1)</script>')).status).toBe(400)
+      expect((await call('POST', '/media', member.token, {})).status).toBe(403)
+    })
+
+    it('pushes changes over the socket to the office and to the sender only', async () => {
+      const member = await join('a@example.com')
+      const other = await join('b@example.com')
+      await app.listen(0, '127.0.0.1')
+      const base = await app.getUrl()
+      const open = (token: string) => {
+        const socket = io(`${base}/approvals`, { auth: { token }, transports: ['websocket'] })
+        const seen: [string, { status: string; reason: string }][] = []
+        socket.onAny((name: string, data) => seen.push([name, data]))
+        const ready = new Promise<void>((resolve, reject) => {
+          socket.on('connect', () => resolve())
+          socket.on('connect_error', reject)
+        })
+        return { socket, seen, ready }
+      }
+      const clients = [open(adminToken), open(member.token), open(other.token)]
+      const intruder = open('not-a-token')
+      try {
+        await expect(intruder.ready).rejects.toThrow('Authentication required')
+        await Promise.all(clients.map((client) => client.ready))
+        const sent = (await send(member.token, 'blog', await write(member.token))).body.data
+        await decide(sent.id, { status: 'rejected', reason: 'No' })
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        const [office, owner, stranger] = clients.map((client) => client.seen)
+        expect(office.map(([name]) => name)).toEqual(['approval:created', 'approval:updated'])
+        expect(owner[1][1]).toMatchObject({ status: 'rejected', reason: 'No' })
+        expect(stranger).toEqual([])
+      } finally {
+        for (const client of [...clients, intruder]) client.socket.close()
+      }
     })
   })
 

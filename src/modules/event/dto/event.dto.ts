@@ -77,11 +77,12 @@ export class AgendaItemDto {
 }
 
 export class SpeakerDto {
-  /** An approved member. */
+  /** An approved member. Omitted: someone written in by hand, who needs a name. */
+  @IsOmittable()
   @IsMongoId()
-  memberId: string
+  memberId?: string
 
-  /** Omitted: the name of the individual, or of the representative of the organisation. */
+  /** May be omitted for a member: the individual, or the representative of the organisation. */
   @IsOmittable()
   @Transform(trim)
   @IsString()
@@ -92,6 +93,9 @@ export class SpeakerDto {
   @IsOmittable()
   @IsLocalized(LocalizedCaptionDto)
   organization?: LocalizedCaptionDto
+
+  @ImageUrl()
+  avatarUrl?: string
 }
 
 /** The fields that may always be omitted. */

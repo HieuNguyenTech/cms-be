@@ -71,11 +71,11 @@ export class MemberService implements OnApplicationBootstrap {
   }
 
   findRelated(member: MemberDocument): Promise<MemberDocument[]> {
-    if (!member.branch) return Promise.resolve([])
+    if (!member.branches.length) return Promise.resolve([])
     return this.memberModel
       .find({
         _id: { $ne: member._id },
-        branch: member.branch,
+        branches: { $in: member.branches },
         status: MemberStatus.Approved,
         applicantType: ApplicantType.Organization
       })
@@ -149,7 +149,7 @@ export class MemberService implements OnApplicationBootstrap {
       filter: {
         status: MemberStatus.Approved,
         applicantType: ApplicantType.Organization,
-        ...(query.branch && { branch: query.branch })
+        ...(query.branch && { branches: query.branch })
       },
       // Public: only fields the directory shows. The tax code and private contacts stay unsearchable.
       searchFields: ['name', 'province'],
@@ -163,10 +163,10 @@ export class MemberService implements OnApplicationBootstrap {
     return member
   }
 
-  /** A `branch` must be the name of an existing one; an empty one takes the member out. */
+  /** Each of `branches` must be the name of an existing one; the list replaces the saved one. */
   update(id: string, dto: UpdateMemberDto): Promise<MemberDocument> {
-    if (dto.branch === undefined) return this.save(id, dto)
-    return this.branches.withName(dto.branch, (branch) => this.save(id, { ...dto, branch }))
+    if (dto.branches === undefined) return this.save(id, dto)
+    return this.branches.withNames(dto.branches, (branches) => this.save(id, { ...dto, branches }))
   }
 
   /** Approving opens the account of the member; withdrawing the approval closes it. */
