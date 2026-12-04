@@ -1,8 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import { HydratedDocument } from 'mongoose'
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose'
 import { LocalizedText, LocalizedTextSchema } from '../../association/schemas/localized-text.schema'
 import {
-  RESEARCH_APPROVAL_STATUSES,
+  RESEARCH_RECORD_APPROVAL_STATUSES,
   RESEARCH_PROJECT_STATUSES,
   ResearchApprovalStatus,
   ResearchProjectStatus
@@ -23,6 +23,10 @@ export class ResearchProjectProgress {
 
 @Schema({ timestamps: true, versionKey: false })
 export class ResearchProject {
+  /** The member who wrote it. Absent for records of the office. */
+  @Prop({ type: SchemaTypes.ObjectId, index: true })
+  memberId?: Types.ObjectId
+
   /** Address of the project on the website, made from the title. */
   @Prop({ type: String, required: true, unique: true, trim: true })
   slug: string
@@ -80,7 +84,7 @@ export class ResearchProject {
   isPublished: boolean
 
   /** Only an admin with `research:approve` can change it. */
-  @Prop({ type: String, enum: RESEARCH_APPROVAL_STATUSES, default: 'pending' })
+  @Prop({ type: String, enum: RESEARCH_RECORD_APPROVAL_STATUSES, default: 'pending' })
   approvalStatus: ResearchApprovalStatus
 
   /** Why it was rejected. */

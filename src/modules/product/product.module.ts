@@ -11,8 +11,11 @@ import { ProductCategoryService } from './services/product-category.service'
 import { ProductDocumentStorage } from './services/product-document.storage'
 import { ProductService } from './services/product.service'
 
+import { ApprovalModule } from '../approval/approval.module'
+
 @Module({
   imports: [
+    ApprovalModule,
     MongooseModule.forFeature([
       { name: Product.name, schema: ProductSchema },
       { name: ProductCategory.name, schema: ProductCategorySchema }

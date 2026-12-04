@@ -9,15 +9,25 @@ import { BlogPost, BlogPostSchema } from './schemas/blog-post.schema'
 import { BlogCategoryService } from './services/blog-category.service'
 import { BlogPostService } from './services/blog-post.service'
 
+import { ApprovalModule } from '../approval/approval.module'
+
+import { MemberModule } from '../member/member.module'
+
+import { BlogPortalController } from './controllers/blog-portal.controller'
+
+import { BlogPortalService } from './services/blog-portal.service'
+
 @Module({
   imports: [
+    MemberModule,
+    ApprovalModule,
     MediaModule,
     MongooseModule.forFeature([
       { name: BlogCategory.name, schema: BlogCategorySchema },
       { name: BlogPost.name, schema: BlogPostSchema }
     ])
   ],
-  controllers: [BlogCategoryController, BlogPostController, BlogPostManageController],
-  providers: [BlogCategoryService, BlogPostService]
+  controllers: [BlogPortalController, BlogCategoryController, BlogPostController, BlogPostManageController],
+  providers: [BlogPortalService, BlogCategoryService, BlogPostService]
 })
 export class BlogModule {}

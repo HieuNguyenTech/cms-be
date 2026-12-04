@@ -26,8 +26,12 @@ export const AgendaItemSchema = SchemaFactory.createForClass(AgendaItem)
  */
 @Schema({ _id: false })
 export class Speaker {
-  @Prop({ type: SchemaTypes.ObjectId, required: true })
-  memberId: Types.ObjectId
+  /** Absent for someone who was written in by hand. */
+  @Prop({ type: SchemaTypes.ObjectId })
+  memberId?: Types.ObjectId
+
+  @Prop({ type: String, default: '' })
+  avatarUrl?: string
 
   /** Written the same in every language, with the academic title. */
   @Prop({ type: String, required: true, trim: true })
@@ -42,6 +46,13 @@ export const SpeakerSchema = SchemaFactory.createForClass(Speaker)
 /** Named `CalendarEvent` because `Event` is already a global type. */
 @Schema({ timestamps: true, versionKey: false })
 export class CalendarEvent {
+  /** The member who wrote it. Absent for records of the office. */
+  @Prop({ type: SchemaTypes.ObjectId, index: true })
+  memberId?: Types.ObjectId
+
+  /** When the request of its member was approved. It then takes no change by them. */
+  @Prop() approvedAt?: Date
+
   /** Visitors only see published events. */
   @Prop({ type: String, enum: EventStatus, default: EventStatus.Draft })
   status: EventStatus

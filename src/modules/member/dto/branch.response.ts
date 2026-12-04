@@ -92,7 +92,7 @@ export class PublicBranchMemberResponse {
   name: string
   province?: string
   activity: LocalizedProfileText
-  branch?: string
+  branches: string[]
   joinedYear?: number
 
   static from(member: MemberDocument): PublicBranchMemberResponse {
@@ -101,7 +101,7 @@ export class PublicBranchMemberResponse {
       name: member.name,
       province: member.province,
       activity: localizedText(member.profile?.activity),
-      branch: member.branch || undefined,
+      branches: [...member.branches],
       joinedYear: member.joinedYear
     }
   }
@@ -115,8 +115,8 @@ export class BranchMemberResponse {
   email: string
   phone: string
   province?: string
-  /** The branch the member is in now. */
-  branch?: string
+  /** The branches the member is in now. */
+  branches: string[]
 
   static from(member: MemberDocument): BranchMemberResponse {
     return {
@@ -126,7 +126,7 @@ export class BranchMemberResponse {
       email: member.email,
       phone: member.phone,
       province: member.province,
-      branch: member.branch || undefined
+      branches: [...member.branches]
     }
   }
 }

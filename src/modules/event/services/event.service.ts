@@ -6,7 +6,7 @@ import {
   OnModuleInit
 } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { FilterQuery, Model } from 'mongoose'
+import { FilterQuery, Model, Types } from 'mongoose'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { paginate } from '@app/common/pagination/paginate'
 import { Paginated } from '@app/common/pagination/pagination'
@@ -16,6 +16,9 @@ import { EventRegistration } from '../schemas/event-registration.schema'
 import { CalendarEvent, CalendarEventDocument, EventStatus } from '../schemas/event.schema'
 import { EventSpeakerService } from './event-speaker.service'
 
+import { ApprovalStatus, ApprovalType } from '../../approval/approval.types'
+import { ApprovalService } from '../../approval/services/approval.service'
+
 const DUPLICATE_SLUG = 'An event with this slug already exists'
 const HAS_REGISTRATIONS = 'This event still has registrations'
 
@@ -24,6 +27,7 @@ export class EventService implements OnModuleInit {
   constructor(
     @InjectModel(CalendarEvent.name) private readonly eventModel: Model<CalendarEvent>,
     @InjectModel(EventRegistration.name) private readonly registrationModel: Model<EventRegistration>,
+    private readonly approvals: ApprovalService,
     private readonly mediaService: MediaService,
     private readonly speakerService: EventSpeakerService
   ) {}
@@ -59,10 +63,11 @@ export class EventService implements OnModuleInit {
     return this.findOne({ [`slug.${lang}`]: slug, status: EventStatus.Published })
   }
 
-  async create(dto: CreateEventDto): Promise<CalendarEventDocument> {
+  /** `memberId` is given for an event that a member writes. */
+  async create(dto: CreateEventDto, memberId?: Types.ObjectId): Promise<CalendarEventDocument> {
     this.checkPeriod(new Date(dto.startAt), new Date(dto.endAt))
     const speakers = await this.speakerService.resolve(dto.speakers ?? [])
-    return rejectDuplicate(this.eventModel.create({ ...dto, speakers }), DUPLICATE_SLUG)
+    return rejectDuplicate(this.eventModel.create({ ...dto, speakers, memberId }), DUPLICATE_SLUG)
   }
 
   async update(id: string, dto: UpdateEventDto): Promise<CalendarEventDocument> {
@@ -73,7 +78,11 @@ export class EventService implements OnModuleInit {
     event.set(fields)
     this.checkPeriod(event.startAt, event.endAt)
     const saved = await rejectDuplicate(event.save(), DUPLICATE_SLUG)
-    await this.removeUnusedImage(previousImage)
+    // Members cannot upload: an address they typed must never delete a file of the office.
+    if (!saved.memberId) await this.removeUnusedImage(previousImage)
+    if (dto.status === EventStatus.Published) {
+      await this.approvals.settle(ApprovalType.Event, id, ApprovalStatus.Approved)
+    }
     return saved
   }
 
@@ -86,7 +95,8 @@ export class EventService implements OnModuleInit {
     // The count also covers a registration that is being saved right now.
     const { deletedCount } = await this.eventModel.deleteOne({ _id: event._id, registeredCount: 0 })
     if (!deletedCount) throw new ConflictException(HAS_REGISTRATIONS)
-    await this.removeUnusedImage(event.coverImageUrl)
+    if (!event.memberId) await this.removeUnusedImage(event.coverImageUrl)
+    await this.approvals.discard(ApprovalType.Event, id)
   }
 
   private async findOne(filter: FilterQuery<CalendarEvent>): Promise<CalendarEventDocument> {

@@ -123,7 +123,9 @@ export class Member {
   @Prop() invitationSentAt?: Date
 
   /** Set by the office, like `joinedYear`. */
-  @Prop({ trim: true, maxlength: 150, index: true }) branch?: string
+  @Prop({ type: [String], default: [], index: true }) branches: string[]
+  /** Older records have one branch; moved into `branches` when the application starts. */
+  @Prop({ trim: true, maxlength: 150 }) branch?: string
   @Prop({ min: 1900, max: 2100 }) joinedYear?: number
 
   @Prop({ type: Object }) profile?: MemberProfile

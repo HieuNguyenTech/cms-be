@@ -1,4 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common'
+import { ApprovalType } from '../../approval/approval.types'
+import { readApprovals, type RecordApproval } from '../../approval/record-approval'
+import { ApprovalService } from '../../approval/services/approval.service'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
@@ -17,14 +20,16 @@ import { EventService } from '../services/event.service'
 export class EventManageController {
   constructor(
     private readonly eventService: EventService,
-    private readonly speakerService: EventSpeakerService
+    private readonly speakerService: EventSpeakerService,
+    private readonly approvals: ApprovalService
   ) {}
 
   /** Latest first. */
   @Get()
-  async list(@Query() query: ManageEventQueryDto): Promise<Paginated<EventSummaryResponse>> {
+  async list(@Query() query: ManageEventQueryDto): Promise<Paginated<EventSummaryResponse & RecordApproval>> {
     const page = await this.eventService.findPage(query, -1)
-    return page.map((event) => EventSummaryResponse.from(event))
+    const approval = await readApprovals(this.approvals, ApprovalType.Event, page.items)
+    return page.map((event) => ({ ...EventSummaryResponse.from(event), ...approval(event) }))
   }
 
   /** The members to pick speakers from. Contact details are left out. */

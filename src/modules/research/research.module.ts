@@ -6,12 +6,22 @@ import { ResearchProjectController } from './controllers/research-project.contro
 import { ResearchProject, ResearchProjectSchema } from './schemas/research-project.schema'
 import { ResearchProjectService } from './services/research-project.service'
 
+import { ApprovalModule } from '../approval/approval.module'
+
+import { MemberModule } from '../member/member.module'
+
+import { ResearchPortalController } from './controllers/research-portal.controller'
+
+import { ResearchPortalService } from './services/research-portal.service'
+
 @Module({
   imports: [
+    MemberModule,
+    ApprovalModule,
     MediaModule,
     MongooseModule.forFeature([{ name: ResearchProject.name, schema: ResearchProjectSchema }])
   ],
-  controllers: [ResearchProjectController, ResearchProjectManageController],
-  providers: [ResearchProjectService]
+  controllers: [ResearchPortalController, ResearchProjectController, ResearchProjectManageController],
+  providers: [ResearchPortalService, ResearchProjectService]
 })
 export class ResearchModule {}

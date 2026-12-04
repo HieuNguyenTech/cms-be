@@ -27,7 +27,7 @@ export class MemberDirectoryResponse {
   field?: MemberField
   introduction?: string
   activity: LocalizedProfileText
-  branch?: string
+  branches: string[]
   approvedAt?: Date
   joinedYear?: number
   logo?: string
@@ -43,7 +43,7 @@ export class MemberDirectoryResponse {
       field: member.field,
       introduction: member.introduction,
       activity: localizedText(member.profile?.activity),
-      branch: member.branch,
+      branches: [...member.branches],
       approvedAt: member.approvedAt,
       joinedYear: joinedYear(member),
       logo: member.profile?.logo || undefined,
@@ -83,7 +83,7 @@ export class MemberResponse {
   account?: MemberAccount
   invitationStatus?: InvitationStatus
   invitationSentAt?: Date
-  branch?: string
+  branches: string[]
   joinedYear?: number
 
   static from(member: MemberDocument): MemberResponse {
@@ -112,7 +112,7 @@ export class MemberResponse {
       account: member.account,
       invitationStatus: member.invitationStatus,
       invitationSentAt: member.invitationSentAt,
-      branch: member.branch,
+      branches: [...member.branches],
       joinedYear: member.joinedYear,
       updatedAt: member.updatedAt
     }

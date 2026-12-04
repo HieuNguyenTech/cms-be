@@ -61,7 +61,7 @@ export class OwnProfileResponse {
   province?: string
   field?: MemberField
   introduction?: string
-  branch?: string
+  branches: string[]
   joinedYear?: number
   profile: PublicProfile
 
@@ -78,7 +78,7 @@ export class OwnProfileResponse {
       province: member.province,
       field: member.field,
       introduction: member.introduction,
-      branch: member.branch,
+      branches: [...member.branches],
       joinedYear: joinedYear(member),
       profile: toPublicProfile(member.profile)
     }
@@ -106,7 +106,7 @@ export class PublicProfileResponse {
   province?: string
   field?: MemberField
   introduction?: string
-  branch?: string
+  branches: string[]
   joinedYear?: number
   profile: PublicProfile
   related: RelatedMemberResponse[]
@@ -119,7 +119,7 @@ export class PublicProfileResponse {
       province: member.province,
       field: member.field,
       introduction: member.introduction,
-      branch: member.branch,
+      branches: [...member.branches],
       joinedYear: joinedYear(member),
       profile: toPublicProfile(member.profile),
       related: related.map(RelatedMemberResponse.from)

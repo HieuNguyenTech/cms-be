@@ -54,7 +54,7 @@ const officerIds = (officers: (BranchOfficer | null | undefined)[]) =>
   officers.flatMap((officer) => (officer?.memberId ? [officer.memberId.toString()] : []))
 
 /**
- * Members refer to a branch by its name, so every change to branches and to who is in them runs
+ * Members refer to their branches by name, so every change to branches and to who is in them runs
  * under one lock: a rename can then never leave a member behind with the old name.
  */
 @Injectable()
@@ -72,14 +72,23 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
   /** Creates the branches that members were given as free text, before branches were records. */
   async onApplicationBootstrap() {
     await this.locked(async () => {
-      const stored: string[] = await this.memberModel.distinct('branch', { branch: { $nin: [null, ''] } })
+      const single: string[] = await this.memberModel.distinct('branch', { branch: { $nin: [null, ''] } })
+      for (const value of single) {
+        await this.memberModel.updateMany(
+          { branch: value },
+          { $addToSet: { branches: value }, $unset: { branch: 1 } }
+        )
+      }
+      // Through the index, members without a branch show up as `null`.
+      const stored: (string | null)[] = await this.memberModel.distinct('branches')
       for (const value of stored) {
-        const name = toBranchName(value)
-        if (!name) continue
+        const name = value && toBranchName(value)
+        if (!value || !name) continue
         const branch = (await this.findByName(name)) ?? (await this.branchModel.create({ name }))
         // Spellings that differ only in case or spacing become one.
         if (branch.name !== value) {
-          await this.memberModel.updateMany({ branch: value }, { branch: branch.name })
+          await this.memberModel.updateMany({ branches: value }, { $addToSet: { branches: branch.name } })
+          await this.memberModel.updateMany({ branches: value }, { $pull: { branches: value } })
         }
       }
     })
@@ -120,7 +129,7 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
       branch.set(changes)
       await rejectDuplicate(branch.save(), DUPLICATE_NAME)
       if (branch.name !== previous) {
-        await this.memberModel.updateMany({ branch: previous }, { branch: branch.name })
+        await this.memberModel.updateMany({ branches: previous }, { $set: { 'branches.$': branch.name } })
       }
       return (await this.count([branch]))[0]
     })
@@ -129,11 +138,11 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
   delete(id: string): Promise<void> {
     return this.locked(async () => {
       const branch = await this.findById(id)
-      if (await this.memberModel.exists({ branch: branch.name, status: MemberStatus.Approved })) {
+      if (await this.memberModel.exists({ branches: branch.name, status: MemberStatus.Approved })) {
         throw new ConflictException('This branch still has members')
       }
       // Records that are no longer members must not bring the branch back.
-      await this.memberModel.updateMany({ branch: branch.name }, { $unset: { branch: 1 } })
+      await this.memberModel.updateMany({ branches: branch.name }, { $pull: { branches: branch.name } })
       await branch.deleteOne()
     })
   }
@@ -155,17 +164,17 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
   async findMembers(id: string, query: ListQueryDto): Promise<Paginated<MemberDocument>> {
     const { name } = await this.findById(id)
     return paginate(this.memberModel, query, {
-      filter: { status: MemberStatus.Approved, branch: name },
+      filter: { status: MemberStatus.Approved, branches: name },
       searchFields: MEMBER_SEARCH_FIELDS,
       sort: { name: 1 }
     })
   }
 
-  /** The members who can be added: those in no branch, or in another one. */
+  /** The members who can be added: those who are not in this branch yet. */
   async findCandidates(id: string, query: ListQueryDto): Promise<Paginated<MemberDocument>> {
     const { name } = await this.findById(id)
     return paginate(this.memberModel, query, {
-      filter: { status: MemberStatus.Approved, branch: { $ne: name } },
+      filter: { status: MemberStatus.Approved, branches: { $ne: name } },
       searchFields: MEMBER_SEARCH_FIELDS,
       sort: { name: 1 }
     })
@@ -179,7 +188,7 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
       if ((await this.memberModel.countDocuments(filter)) !== memberIds.length) {
         throw new BadRequestException('Only approved members can join a branch')
       }
-      await this.memberModel.updateMany(filter, { branch: branch.name })
+      await this.memberModel.updateMany(filter, { $addToSet: { branches: branch.name } })
       return (await this.count([branch]))[0]
     })
   }
@@ -188,24 +197,47 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
     return this.locked(async () => {
       const { name } = await this.findById(id)
       const { matchedCount } = await this.memberModel.updateOne(
-        { _id: memberId, branch: name },
-        { $unset: { branch: 1 } }
+        { _id: memberId, branches: name },
+        { $pull: { branches: name } }
       )
       if (!matchedCount) throw new NotFoundException('This member is not in the branch')
     })
   }
 
-  /**
-   * Runs `task` with the stored spelling of the branch called `value`, or with nothing when `value`
-   * is empty. The branch cannot be renamed or deleted until `task` ends.
-   */
-  withName<T>(value: string | null, task: (name: string | undefined) => Promise<T>): Promise<T> {
+  /** A member leaves one of their branches, and with it any office they hold there. */
+  leave(id: string, memberId: string): Promise<void> {
     return this.locked(async () => {
-      const name = value ? toBranchName(value) : ''
-      if (!name) return task(undefined)
-      const branch = await this.findByName(name)
-      if (!branch) throw new BadRequestException('Branch not found')
-      return task(branch.name)
+      const branch = await this.findById(id)
+      const { matchedCount } = await this.memberModel.updateOne(
+        { _id: memberId, branches: branch.name },
+        { $pull: { branches: branch.name } }
+      )
+      if (!matchedCount) throw new NotFoundException('You are not in this branch')
+      const options = { timestamps: false }
+      await this.branchModel.updateOne(
+        { _id: branch._id, 'leader.memberId': memberId },
+        { $unset: { leader: 1 } },
+        options
+      )
+      await this.branchModel.updateOne({ _id: branch._id }, { $pull: { deputies: { memberId } } }, options)
+    })
+  }
+
+  /**
+   * Runs `task` with the stored spellings of the branches called `values`, without repeats. None of
+   * them can be renamed or deleted until `task` ends.
+   */
+  withNames<T>(values: string[], task: (names: string[]) => Promise<T>): Promise<T> {
+    return this.locked(async () => {
+      const names = new Set<string>()
+      for (const value of values) {
+        const name = toBranchName(value)
+        if (!name) continue
+        const branch = await this.findByName(name)
+        if (!branch) throw new BadRequestException('Branch not found')
+        names.add(branch.name)
+      }
+      return task([...names])
     })
   }
 
@@ -240,9 +272,12 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
   }
 
   private async count(branches: BranchDocument[]): Promise<CountedBranch[]> {
+    const names = branches.map((item) => item.name)
     const totals = await this.memberModel.aggregate<{ _id: string; total: number }>([
-      { $match: { status: MemberStatus.Approved, branch: { $in: branches.map((item) => item.name) } } },
-      { $group: { _id: '$branch', total: { $sum: 1 } } }
+      { $match: { status: MemberStatus.Approved, branches: { $in: names } } },
+      { $unwind: '$branches' },
+      { $match: { branches: { $in: names } } },
+      { $group: { _id: '$branches', total: { $sum: 1 } } }
     ])
     const byName = new Map(totals.map(({ _id, total }) => [_id, total]))
     return branches.map((branch) => ({ branch, memberCount: byName.get(branch.name) ?? 0 }))

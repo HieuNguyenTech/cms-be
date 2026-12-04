@@ -14,8 +14,15 @@ export enum BlogPostStatus {
 
 @Schema({ timestamps: true, versionKey: false })
 export class BlogPost {
+  /** The member who wrote it. Absent for records of the office. */
+  @Prop({ type: SchemaTypes.ObjectId, index: true })
+  memberId?: Types.ObjectId
+
   @Prop({ type: SchemaTypes.ObjectId, ref: BlogCategory.name, required: true, index: true })
   categoryId: Types.ObjectId
+
+  /** When the request of its member was approved. It then takes no change by them. */
+  @Prop() approvedAt?: Date
 
   /** Visitors only see published posts. */
   @Prop({ type: String, enum: BlogPostStatus, default: BlogPostStatus.Draft })

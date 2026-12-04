@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { FilterQuery, Model } from 'mongoose'
+import { FilterQuery, Model, Types } from 'mongoose'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { paginate } from '@app/common/pagination/paginate'
 import { Paginated } from '@app/common/pagination/pagination'
@@ -8,6 +8,9 @@ import { MediaService } from '@app/modules/media/services/media.service'
 import { CreateBlogPostDto, ManageBlogPostQueryDto, UpdateBlogPostDto } from '../dto/blog-post.dto'
 import { BlogCategory, BlogCategoryDocument } from '../schemas/blog-category.schema'
 import { BLOG_IMAGE_FIELDS, BlogPost, BlogPostDocument, BlogPostStatus } from '../schemas/blog-post.schema'
+
+import { ApprovalStatus, ApprovalType } from '../../approval/approval.types'
+import { ApprovalService } from '../../approval/services/approval.service'
 
 const DUPLICATE_SLUG = 'A post with this slug already exists'
 
@@ -26,6 +29,7 @@ export class BlogPostService implements OnModuleInit {
   constructor(
     @InjectModel(BlogPost.name) private readonly postModel: Model<BlogPost>,
     @InjectModel(BlogCategory.name) private readonly categoryModel: Model<BlogCategory>,
+    private readonly approvals: ApprovalService,
     private readonly mediaService: MediaService
   ) {}
 
@@ -77,9 +81,10 @@ export class BlogPostService implements OnModuleInit {
     return { post, category, relatedPostIds, relatedPosts }
   }
 
-  async create(dto: CreateBlogPostDto): Promise<BlogPostDocument> {
+  /** `memberId` is given for a post that a member writes. */
+  async create(dto: CreateBlogPostDto, memberId?: Types.ObjectId): Promise<BlogPostDocument> {
     await this.checkReferences(dto)
-    return rejectDuplicate(this.postModel.create(dto), DUPLICATE_SLUG)
+    return rejectDuplicate(this.postModel.create({ ...dto, memberId }), DUPLICATE_SLUG)
   }
 
   async update(id: string, dto: UpdateBlogPostDto): Promise<BlogPostDocument> {
@@ -88,7 +93,11 @@ export class BlogPostService implements OnModuleInit {
     const previousImages = imagesOf(post)
     post.set(dto)
     const saved = await rejectDuplicate(post.save(), DUPLICATE_SLUG)
-    await this.removeUnusedImages(previousImages)
+    // Members cannot upload: an address they typed must never delete a file of the office.
+    if (!saved.memberId) await this.removeUnusedImages(previousImages)
+    if (dto.status === BlogPostStatus.Published) {
+      await this.approvals.settle(ApprovalType.Blog, id, ApprovalStatus.Approved)
+    }
     return saved
   }
 
@@ -101,7 +110,8 @@ export class BlogPostService implements OnModuleInit {
       { $pull: { relatedPostIds: post._id } },
       { timestamps: false }
     )
-    await this.removeUnusedImages(imagesOf(post))
+    if (!post.memberId) await this.removeUnusedImages(imagesOf(post))
+    await this.approvals.discard(ApprovalType.Blog, id)
   }
 
   private async findOne(filter: FilterQuery<BlogPost>): Promise<BlogPostDocument> {

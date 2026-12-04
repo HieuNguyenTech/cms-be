@@ -71,8 +71,13 @@ export class CreateMemberApplicationDto {
 export class UpdateMemberDto {
   @IsOmittable() @IsIn(Object.values(MemberStatus)) status?: MemberStatus
   @Transform(trim) @IsOptional() @IsString() @MaxLength(2000) note?: string
-  /** The name of a branch. Empty or `null` takes the member out of their branch. */
-  @Transform(trim) @IsOptional() @IsString() @MaxLength(150) branch?: string
+  /** The names of the branches of the member. An empty list takes them out of all. */
+  @IsOmittable()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(150, { each: true })
+  branches?: string[]
   /** `null` goes back to the year of the approval. */
   @IsOptional() @IsInt() @Min(1900) @Max(2100) joinedYear?: number | null
 }

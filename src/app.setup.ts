@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
 import { ResponseInterceptor } from './common/interceptors/response.interceptor'
 import { APP_CONFIG, AppConfig } from './config/app-config'
+import { ApprovalIoAdapter } from './modules/approval/approval-io.adapter'
 import { APPLICATION_BODY_LIMIT, PROFILE_BODY_LIMIT } from './modules/member/member.limits'
 import { PRODUCT_BODY_LIMIT } from './modules/product/product.limits'
 
@@ -31,7 +32,8 @@ export async function setupApp(app: NestFastifyApplication): Promise<void> {
       if (route.method === 'PUT' && route.url === '/api/member-portal/profile')
         route.bodyLimit = PROFILE_BODY_LIMIT
       if (route.method !== 'POST') return
-      if (route.url === '/api/media') route.bodyLimit = UPLOAD_BODY_LIMIT
+      if (route.url === '/api/media' || route.url === '/api/member-portal/media')
+        route.bodyLimit = UPLOAD_BODY_LIMIT
       if (route.url === '/api/media/large/:uploadId/chunk') route.bodyLimit = VIDEO_CHUNK_BODY_LIMIT
       if (route.url === '/api/members/applications') route.bodyLimit = APPLICATION_BODY_LIMIT
     })
@@ -42,6 +44,8 @@ export async function setupApp(app: NestFastifyApplication): Promise<void> {
     origin: config.corsOrigins,
     methods: ['HEAD', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE']
   })
+
+  app.useWebSocketAdapter(new ApprovalIoAdapter(app, config.corsOrigins))
 
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   app.useGlobalInterceptors(new ResponseInterceptor())

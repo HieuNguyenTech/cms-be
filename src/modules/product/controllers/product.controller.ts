@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Query, Res } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { FastifyReply } from 'fastify'
+import type { AuthUser } from '@app/common/auth/auth-user'
+import { CurrentUser } from '@app/common/decorators/current-user.decorator'
 import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { sendPdf } from '@app/common/http/send-pdf'
@@ -56,9 +58,10 @@ export class ProductController {
   @RequirePermissions(PRODUCT_PERMISSIONS.Manage)
   async review(
     @Param('id', ParseObjectIdPipe) id: string,
-    @Body() dto: ReviewProductDto
+    @Body() dto: ReviewProductDto,
+    @CurrentUser() user: AuthUser
   ): Promise<ProductResponse> {
-    return ProductResponse.fromReview(await this.productService.review(id, dto))
+    return ProductResponse.fromReview(await this.productService.review(id, dto, user.id))
   }
 
   @ApiBearerAuth()

@@ -11,6 +11,8 @@ const localizedList = ({ vi, en }: LocalizedList): LocalizedList => ({ vi: [...v
 export class BlogPostSummaryResponse {
   id: string
   categoryId: string
+  /** Set once the request of its member was approved. */
+  approvedAt?: Date
   status: BlogPostStatus
   title: LocalizedText
   slug: LocalizedText
@@ -25,6 +27,7 @@ export class BlogPostSummaryResponse {
     return {
       id: post.id as string,
       categoryId: post.categoryId.toString(),
+      approvedAt: post.approvedAt,
       status: post.status,
       title: localized(post.title),
       slug: localized(post.slug),

@@ -22,6 +22,7 @@ import { SessionService } from './services/session.service'
     })
   ],
   controllers: [AuthController],
+  exports: [AuthService],
   providers: [
     AuthService,
     SessionService,
