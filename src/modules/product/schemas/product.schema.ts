@@ -13,7 +13,7 @@ export enum Validity {
   Expired = 'expired'
 }
 
-/** A new or changed product is a `draft` until its owner submits it; only an `approved` one is on the website. */
+/** A new or changed product is a `draft` until its owner submits it; only an `approved` one can be shown on the website. */
 export enum ProductStatus {
   Draft = 'draft',
   Pending = 'pending',
@@ -64,6 +64,11 @@ export class Product {
 
   @Prop({ enum: ProductStatus, default: ProductStatus.Draft }) status: ProductStatus
   @Prop({ trim: true, maxlength: 1000 }) rejectReason?: string
+  /**
+   * Whether an approved product is on the website. Without a default on purpose: a product from
+   * before this field has none, and stays shown.
+   */
+  @Prop() isPublished?: boolean
   /** Grows with every change by the owner, so that a review is of what the reviewer saw. */
   @Prop({ default: 1 }) revision: number
 }

@@ -13,6 +13,8 @@ export interface ContactSettings {
   fax?: string
   email?: string
   website?: string
+  mapUrl?: string
+  mapEmbed?: string
 }
 
 export interface SiteSettings {
@@ -26,6 +28,7 @@ export interface SiteSettings {
   logoUrl?: string
   facebookUrl?: string
   youtubeUrl?: string
+  socialLinks?: { icon: string; url: string }[]
 }
 
 export interface StoredMailSettings {

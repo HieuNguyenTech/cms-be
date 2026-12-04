@@ -113,7 +113,7 @@ export class ProductService implements OnModuleInit {
     const { document: upload, ...fields } = dto
     const [document] = upload ? await this.storage.save([upload], MAX_DOCUMENT_SIZE) : []
     try {
-      return await this.productModel.create({ ...fields, memberId: member._id, document })
+      return await this.productModel.create({ ...fields, memberId: member._id, document, isPublished: false })
     } catch (error) {
       if (document) await this.storage.remove([document])
       throw error
@@ -136,7 +136,7 @@ export class ProductService implements OnModuleInit {
     product.set(fields)
     for (const key of OPTIONAL_FIELDS) product.set(key, dto[key])
     if (uploaded || removeDocument) product.set('document', uploaded)
-    product.set({ status: ProductStatus.Draft, rejectReason: undefined })
+    product.set({ status: ProductStatus.Draft, rejectReason: undefined, isPublished: false })
     product.$inc('revision', 1)
 
     try {
@@ -162,7 +162,26 @@ export class ProductService implements OnModuleInit {
     })
   }
 
+  async setOwnVisibility(userId: string, id: string, isPublished: boolean): Promise<ProductDocument> {
+    await this.findOwn(userId, id)
+    return this.setVisibility(id, isPublished)
+  }
+
   // The office.
+
+  /** Shows or hides an approved product; nothing else about it changes. */
+  async setVisibility(id: string, isPublished: boolean): Promise<ProductDocument> {
+    const product = await this.productModel
+      .findOneAndUpdate(
+        { _id: id, status: ProductStatus.Approved },
+        { $set: { isPublished } },
+        { new: true, timestamps: false }
+      )
+      .exec()
+    if (product) return product
+    await this.findById(id)
+    throw new ConflictException('Only an approved product can be shown or hidden')
+  }
 
   /** Last changed first, with the names of the owners and categories on the page. */
   async findPage(query: ProductQueryDto): Promise<NamedPage> {
@@ -221,7 +240,9 @@ export class ProductService implements OnModuleInit {
   /** The approved products, of one organisation that is a member when `memberId` is given. */
   async findPublicPage(query: PublicProductQueryDto): Promise<NamedPage> {
     if (query.memberId) await this.memberService.findPublic(query.memberId)
-    return this.named(await this.paginateBy(query, { status: ProductStatus.Approved }))
+    return this.named(
+      await this.paginateBy(query, { status: ProductStatus.Approved, isPublished: { $ne: false } })
+    )
   }
 
   async findPublicById(
@@ -235,10 +256,12 @@ export class ProductService implements OnModuleInit {
     return { product, ownerName: owner.name, categoryName: categories.get(product.categoryId.toString()) }
   }
 
-  /** An approved product of an organisation that is still a member. */
+  /** A shown product of an organisation that is still a member. */
   async findPublicProduct(id: string): Promise<ProductDocument> {
     const product = await this.findById(id)
-    if (product.status !== ProductStatus.Approved) throw new NotFoundException('Product not found')
+    if (product.status !== ProductStatus.Approved || product.isPublished === false) {
+      throw new NotFoundException('Product not found')
+    }
     await this.memberService.findPublic(product.memberId.toString())
     return product
   }
