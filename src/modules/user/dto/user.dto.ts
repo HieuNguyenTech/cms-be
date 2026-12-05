@@ -1,9 +1,21 @@
 import { Transform } from 'class-transformer'
 import { ArrayUnique, IsArray, IsBoolean, IsEmail, IsMongoId, IsString, Length } from 'class-validator'
+import { ListQueryDto } from '@app/common/pagination/pagination'
 import { IsOmittable } from '@app/common/validation/is-omittable.decorator'
 import { IsPassword } from './is-password.decorator'
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
+
+const toBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value
+
+export class UserQueryDto extends ListQueryDto {
+  /** Leaves out the accounts whose only role is the member one. */
+  @IsOmittable()
+  @Transform(toBoolean)
+  @IsBoolean()
+  staff?: boolean
+}
 
 export class SetUserRolesDto {
   @IsArray()

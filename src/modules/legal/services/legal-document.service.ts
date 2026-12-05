@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { MediaService } from '@app/modules/media/services/media.service'
 import { CreateLegalDocumentDto, UpdateLegalDocumentDto } from '../dto/legal-document.dto'
 import { LegalDocument, LegalDocumentHydrated } from '../schemas/legal-document.schema'
@@ -31,6 +33,11 @@ export class LegalDocumentService {
 
   findAll(): Promise<LegalDocumentHydrated[]> {
     return this.legalModel.find().sort({ createdAt: -1, _id: -1 }).exec()
+  }
+
+  /** One page of the documents whose title or number contains the text, newest first. */
+  search(query: ListQueryDto): Promise<Paginated<LegalDocumentHydrated>> {
+    return paginate(this.legalModel, query, { searchFields: ['title', 'number'], sort: { createdAt: -1 } })
   }
 
   async findById(id: string): Promise<LegalDocumentHydrated> {

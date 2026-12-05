@@ -68,8 +68,37 @@ export class CreateMemberApplicationDto {
   @Equals(true) agreeToCharter: boolean
 }
 
+/** A member the office adds itself: no application, files or consent. */
+export class CreateMemberDto {
+  @IsIn(Object.values(ApplicantType)) applicantType: ApplicantType
+
+  @Transform(trim) @IsString() @Length(1, 200) name: string
+
+  /** Ignored for individuals. */
+  @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(20) taxCode?: string
+
+  @Transform(trim) @IsEmail() @MaxLength(254) email: string
+  @Transform(trim) @IsString() @Length(1, 30) phone: string
+  @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(100) province?: string
+  @Transform(trimToUndefined) @IsOptional() @IsIn(Object.values(MemberField)) field?: MemberField
+  @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(5000) introduction?: string
+  @IsOptional() @IsInt() @Min(1900) @Max(2100) joinedYear?: number
+}
+
 export class UpdateMemberDto {
   @IsOmittable() @IsIn(Object.values(MemberStatus)) status?: MemberStatus
+  /** Mailed to the applicant. Read only when the status changes to `rejected`. */
+  @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(2000) rejectionReason?: string
+  @IsOmittable() @Transform(trim) @IsString() @Length(1, 200) name?: string
+  /** Cannot change once an account was opened with it. */
+  @IsOmittable() @Transform(trim) @IsEmail() @MaxLength(254) email?: string
+  @IsOmittable() @Transform(trim) @IsString() @Length(1, 30) phone?: string
+  /** An empty text erases what was saved. */
+  @Transform(trim) @IsOptional() @IsString() @MaxLength(20) taxCode?: string
+  @Transform(trim) @IsOptional() @IsString() @MaxLength(100) province?: string
+  @Transform(trim) @IsOptional() @IsString() @MaxLength(5000) introduction?: string
+  /** `null` for none. */
+  @IsOptional() @IsIn(Object.values(MemberField)) field?: MemberField | null
   @Transform(trim) @IsOptional() @IsString() @MaxLength(2000) note?: string
   /** The names of the branches of the member. An empty list takes them out of all. */
   @IsOmittable()

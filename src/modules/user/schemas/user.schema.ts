@@ -10,6 +10,9 @@ export class User {
   @Prop({ type: String, required: true, trim: true })
   name: string
 
+  @Prop({ type: String, trim: true, default: '' })
+  phone: string
+
   @Prop({ type: String, required: true, select: false })
   passwordHash: string
 

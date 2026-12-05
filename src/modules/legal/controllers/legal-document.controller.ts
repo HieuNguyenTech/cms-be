@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { CreateLegalDocumentDto, UpdateLegalDocumentDto } from '../dto/legal-document.dto'
 import { LegalDocumentResponse } from '../dto/legal-document.response'
@@ -17,6 +18,12 @@ export class LegalDocumentController {
   @Get()
   async list(): Promise<LegalDocumentResponse[]> {
     return (await this.legalService.findAll()).map(LegalDocumentResponse.from)
+  }
+
+  @Public()
+  @Get('search')
+  async search(@Query() query: ListQueryDto): Promise<Paginated<LegalDocumentResponse>> {
+    return (await this.legalService.search(query)).map(LegalDocumentResponse.from)
   }
 
   @Public()

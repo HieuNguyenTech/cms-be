@@ -14,8 +14,8 @@ import { BranchService } from '@app/modules/member/services/branch.service'
 import { MemoryCacheService } from './memory-cache.service'
 import { MemoryMailService } from './memory-mail.service'
 
-const ADMIN = { email: 'admin@example.com', password: 'correct-horse-battery' }
-const STAFF = { email: 'staff@example.com', password: 'another-long-password' }
+const ADMIN = { email: 'admin@example.com', password: 'Correct-horse-battery' }
+const STAFF = { email: 'staff@example.com', password: 'Another-long-password' }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -131,12 +131,42 @@ describe('API (e2e)', () => {
       const other = await login(ADMIN)
       const change = await call('PUT', '/auth/password', adminToken, {
         currentPassword: ADMIN.password,
-        newPassword: 'a-brand-new-password'
+        newPassword: 'A-brand-new-password'
       })
       expect(change.status).toBe(200)
       expect((await call('GET', '/auth/me', other.accessToken)).status).toBe(401)
       const refresh = await call('POST', '/auth/refresh', undefined, { refreshToken: other.refreshToken })
       expect(refresh.status).toBe(401)
+    })
+
+    it('lets users change their own name and phone, and nothing else', async () => {
+      const changed = await call('PATCH', '/auth/me', adminToken, {
+        name: ' New Name ',
+        phone: '0912 345 678'
+      })
+      expect(changed.status).toBe(200)
+      const me = (await call('GET', '/auth/me', adminToken)).body.data
+      expect(me).toMatchObject({ name: 'New Name', phone: '0912 345 678', email: ADMIN.email })
+      expect((await call('PATCH', '/auth/me', adminToken, { email: 'x@example.com' })).status).toBe(400)
+      expect((await call('PATCH', '/auth/me', adminToken, { phone: 'abc' })).status).toBe(400)
+      expect((await call('PATCH', '/auth/me', undefined, { name: 'x' })).status).toBe(401)
+    })
+
+    it('resets a forgotten password through a mailed link that works once', async () => {
+      const ask = (email: string) => call('POST', '/auth/forgot-password', undefined, { email })
+      expect((await ask('nobody@example.com')).status).toBe(200)
+      expect((await ask(ADMIN.email)).status).toBe(200)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(mail.sent.map((message) => message.to)).toEqual([ADMIN.email])
+
+      const token = /token=([A-Za-z0-9_-]+)/.exec(mail.sent[0].text)![1]
+      const reset = (newPassword: string) =>
+        call('POST', '/auth/reset-password', undefined, { token, newPassword })
+      expect((await reset('weak')).status).toBe(400)
+      expect((await reset('A-brand-new-password')).status).toBe(200)
+      expect((await reset('Another-new-password')).status).toBe(400)
+      expect((await call('GET', '/auth/me', adminToken)).status).toBe(401)
+      await login({ email: ADMIN.email, password: 'A-brand-new-password' })
     })
 
     it('blocks a disabled user at once', async () => {
@@ -794,6 +824,26 @@ describe('API (e2e)', () => {
         // Approving a second time changes nothing.
         await call('PATCH', `/members/${member.id}`, adminToken, { status: 'approved' })
         expect(mail.sent).toHaveLength(1)
+      })
+
+      it('can be left out of the user list, unless it holds another role', async () => {
+        await approve()
+        await createStaff([])
+        const list = async (query = '') => (await call('GET', `/users${query}`, adminToken)).body
+        const emails = async (query: string) =>
+          (await list(query)).data.map((user: { email: string }) => user.email)
+
+        expect((await list()).meta.total).toBe(3)
+        // The account without any role stays.
+        expect(await emails('?staff=true')).toEqual([STAFF.email, ADMIN.email])
+
+        const users: { id: string; email: string; roleIds: string[] }[] = (await list()).data
+        const find = (email: string) => users.find((user) => user.email === email)!
+        const member = find(application.email)
+        await call('PUT', `/users/${member.id}/roles`, adminToken, {
+          roleIds: [...member.roleIds, ...find(ADMIN.email).roleIds]
+        })
+        expect(await emails('?staff=true')).toContain(application.email)
       })
 
       it('replaces the password when the invitation is sent again', async () => {
@@ -1703,14 +1753,14 @@ describe('API (e2e)', () => {
       const managerId = await createStaff([managerRole])
       const { accessToken } = await login(STAFF)
       const adminId = (await call('GET', '/auth/me', adminToken)).body.data.id as string
-      const newUser = { email: 'new@example.com', password: 'some-long-password', name: 'New' }
+      const newUser = { email: 'new@example.com', password: 'Some-long-password', name: 'New' }
 
       const attempts = await Promise.all([
         call('POST', '/roles', accessToken, { name: 'x', slug: 'xx', permissions: ['role:read'] }),
         call('PATCH', `/roles/${strongerRole}`, accessToken, { permissions: [] }),
         call('DELETE', `/roles/${strongerRole}`, accessToken),
         call('POST', '/users', accessToken, { ...newUser, roleIds: [strongerRole] }),
-        call('PATCH', `/users/${adminId}`, accessToken, { password: 'taken-over-password' }),
+        call('PATCH', `/users/${adminId}`, accessToken, { password: 'Taken-over-password' }),
         call('PUT', `/users/${managerId}/roles`, accessToken, { roleIds: [strongerRole] })
       ])
       expect(attempts.map((r) => r.status)).toEqual([403, 403, 403, 403, 403, 403])

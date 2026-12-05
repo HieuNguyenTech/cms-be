@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, OnApplicationBootstrap } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  OnApplicationBootstrap
+} from '@nestjs/common'
 import { instanceToPlain } from 'class-transformer'
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, Model } from 'mongoose'
@@ -7,6 +13,7 @@ import { paginate } from '@app/common/pagination/paginate'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import {
   CreateMemberApplicationDto,
+  CreateMemberDto,
   MemberDirectoryQueryDto,
   MemberQueryDto,
   UpdateMemberDto
@@ -130,6 +137,28 @@ export class MemberService implements OnApplicationBootstrap {
     }
   }
 
+  /** A member added by the office: approved at once, with the account opened like on approval. */
+  async create(dto: CreateMemberDto): Promise<MemberDocument> {
+    const email = dto.email.toLowerCase()
+    // One at a time per email, so that sending the form twice does not add two members.
+    const { id } = await this.cache.withLock(`member-email:${email}`, async () => {
+      if (await this.memberModel.exists({ email, status: MemberStatus.Approved })) {
+        throw new ConflictException('A member with this email already exists')
+      }
+      const organization = dto.applicantType === ApplicantType.Organization
+      return this.memberModel.create({
+        ...dto,
+        taxCode: organization ? dto.taxCode : undefined,
+        status: MemberStatus.Approved,
+        approvedAt: new Date()
+      })
+    })
+    return this.locked(id, async (member) => {
+      await this.accounts.open(member)
+      return member.save()
+    })
+  }
+
   /** Newest first, for the office. */
   findPage(query: MemberQueryDto): Promise<Paginated<MemberDocument>> {
     const { status, applicantType } = query
@@ -172,8 +201,26 @@ export class MemberService implements OnApplicationBootstrap {
   /** Approving opens the account of the member; withdrawing the approval closes it. */
   private save(id: string, dto: UpdateMemberDto): Promise<MemberDocument> {
     return this.locked(id, async (member) => {
+      const email = dto.email?.toLowerCase()
+      if (email && email !== member.email) {
+        // The email is the login of the account.
+        if (member.userId)
+          throw new BadRequestException('The email of a member with an account cannot change')
+        if (
+          await this.memberModel.exists({ email, status: MemberStatus.Approved, _id: { $ne: member._id } })
+        ) {
+          throw new ConflictException('A member with this email already exists')
+        }
+      }
       const wasApproved = member.status === MemberStatus.Approved
-      member.set(dto)
+      const wasRejected = member.status === MemberStatus.Rejected
+      const { rejectionReason, ...changes } = dto
+      member.set(changes)
+      const isRejected = member.status === MemberStatus.Rejected
+      const refused = isRejected && !wasRejected
+      if (refused) member.rejectionReason = rejectionReason
+      if (refused || !isRejected) member.rejectionMailStatus = undefined
+      if (!isRejected) member.rejectionReason = undefined
       const isApproved = member.status === MemberStatus.Approved
       if (isApproved !== wasApproved) member.approvedAt = isApproved ? new Date() : undefined
       await member.save()
@@ -182,6 +229,7 @@ export class MemberService implements OnApplicationBootstrap {
       const retry = dto.status === MemberStatus.Approved && !member.account
       if (retry || (isApproved && !wasApproved)) await this.accounts.open(member)
       else if (wasApproved && !isApproved) await this.accounts.close(member)
+      if (refused && rejectionReason) await this.accounts.notifyRejection(member, wasApproved)
 
       return member.save()
     })

@@ -2,13 +2,13 @@ import { randomBytes } from 'node:crypto'
 import { BadRequestException, Injectable, Logger } from '@nestjs/common'
 import { MailService } from '@app/core/mail/mail.service'
 import { SettingsService } from '../../settings/services/settings.service'
+import { MEMBER_ROLE_SLUG } from '../../role/schemas/role.schema'
 import { RoleService } from '../../role/services/role.service'
 import { UserService } from '../../user/services/user.service'
 import { MEMBER_PERMISSIONS } from '../member.permissions'
 import { InvitationStatus, MemberAccount, MemberDocument, MemberStatus } from '../schemas/member.schema'
 
-/** Not `member`, which an administrator may already use for a role of their own. */
-const MEMBER_ROLE = { slug: 'association_member', name: 'Hội viên' }
+const MEMBER_ROLE = { slug: MEMBER_ROLE_SLUG, name: 'Hội viên' }
 
 /** 16 characters. */
 const temporaryPassword = () => randomBytes(12).toString('base64url')
@@ -71,6 +71,37 @@ export class MemberAccountService {
       throw new BadRequestException('Manage this account on the users page')
     }
     await this.invite(member, password)
+  }
+
+  /** Mails why the application was refused, or why an approval was withdrawn. */
+  async notifyRejection(member: MemberDocument, revoked: boolean): Promise<void> {
+    if (!(await this.mailService.isConfigured())) {
+      member.rejectionMailStatus = InvitationStatus.NotConfigured
+      return
+    }
+    try {
+      await this.mailService.send({
+        to: member.email,
+        subject: revoked ? 'Hội viên Hiệp hội đã bị huỷ duyệt' : 'Đơn gia nhập Hiệp hội không được duyệt',
+        text: [
+          `Kính gửi ${member.name},`,
+          '',
+          revoked
+            ? 'Tư cách hội viên của bạn tại Hiệp hội Thương mại Giống cây trồng Việt Nam đã bị huỷ duyệt.'
+            : 'Đơn gia nhập Hiệp hội Thương mại Giống cây trồng Việt Nam của bạn chưa được duyệt.',
+          '',
+          'Lý do:',
+          member.rejectionReason,
+          '',
+          'Văn phòng Hiệp hội'
+        ].join('\n')
+      })
+      member.rejectionMailStatus = InvitationStatus.Sent
+    } catch (error) {
+      // The decision stands; the office sees the failure.
+      this.logger.error(`Cannot send the rejection of member ${member.id}: ${String(error)}`)
+      member.rejectionMailStatus = InvitationStatus.Failed
+    }
   }
 
   async close(member: MemberDocument): Promise<void> {

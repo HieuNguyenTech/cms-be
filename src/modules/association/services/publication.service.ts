@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { MediaService } from '@app/modules/media/services/media.service'
 import { CreatePublicationDto, UpdatePublicationDto } from '../dto/publication.dto'
 import { Publication, PublicationDocument } from '../schemas/publication.schema'
@@ -31,6 +33,14 @@ export class PublicationService {
     return this.publicationModel.find().sort({ order: 1, createdAt: -1, _id: 1 }).exec()
   }
 
+  /** One page of the publications whose title or description contains the text. */
+  search(query: ListQueryDto): Promise<Paginated<PublicationDocument>> {
+    return paginate(this.publicationModel, query, {
+      searchFields: ['title', 'description'],
+      sort: { order: 1, createdAt: -1 }
+    })
+  }
+
   async findById(id: string): Promise<PublicationDocument> {
     const publication = await this.publicationModel.findById(id).exec()
     if (!publication) throw new NotFoundException('Publication not found')
@@ -48,7 +58,10 @@ export class PublicationService {
     const base = toSlug(title)
     for (let n = 1; ; n++) {
       const slug = n === 1 ? base : `${base}-${n}`
-      const taken = await this.publicationModel.exists({ slug, ...(exceptId ? { _id: { $ne: exceptId } } : {}) })
+      const taken = await this.publicationModel.exists({
+        slug,
+        ...(exceptId ? { _id: { $ne: exceptId } } : {})
+      })
       if (!taken) return slug
     }
   }

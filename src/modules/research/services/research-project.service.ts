@@ -62,6 +62,15 @@ export class ResearchProjectService {
     return this.researchModel.find(VISIBLE).sort({ startYear: -1, _id: -1 }).exec()
   }
 
+  /** One page of the projects a visitor may see whose title or code contains the text. */
+  searchVisible(query: ListQueryDto): Promise<Paginated<ResearchProjectHydrated>> {
+    return paginate(this.researchModel, query, {
+      filter: VISIBLE,
+      searchFields: ['title.vi', 'title.en', 'code'],
+      sort: { startYear: -1 }
+    })
+  }
+
   async findById(id: string): Promise<ResearchProjectHydrated> {
     const project = await this.researchModel.findById(id).exec()
     if (!project) throw new NotFoundException('Research project not found')

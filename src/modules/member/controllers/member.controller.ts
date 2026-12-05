@@ -21,6 +21,7 @@ import { Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import {
   CreateMemberApplicationDto,
+  CreateMemberDto,
   MemberDirectoryQueryDto,
   MemberQueryDto,
   UpdateMemberDto
@@ -79,6 +80,14 @@ export class MemberController {
   ): Promise<FastifyReply> {
     const { attachment, stream } = await this.memberService.openAttachment(id, attachmentId)
     return sendPdf(reply, attachment.originalName, stream)
+  }
+
+  /** Adds a member who is approved at once, and opens their account. */
+  @ApiBearerAuth()
+  @Post()
+  @RequirePermissions(MEMBER_PERMISSIONS.Manage)
+  async create(@Body() dto: CreateMemberDto): Promise<MemberResponse> {
+    return MemberResponse.from(await this.memberService.create(dto))
   }
 
   @ApiBearerAuth()
