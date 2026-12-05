@@ -22,6 +22,7 @@ import { ProductModule } from './modules/product/product.module'
 import { LegalModule } from './modules/legal/legal.module'
 import { ResearchModule } from './modules/research/research.module'
 import { ReportModule } from './modules/report/report.module'
+import { SearchModule } from './modules/search/search.module'
 
 @Module({
   imports: [
@@ -48,7 +49,8 @@ import { ReportModule } from './modules/report/report.module'
     LegalModule,
     ResearchModule,
     ApprovalModule,
-    ReportModule
+    ReportModule,
+    SearchModule
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }]
 })

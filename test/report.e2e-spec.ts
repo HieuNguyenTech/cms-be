@@ -13,8 +13,8 @@ import { Member } from '@app/modules/member/schemas/member.schema'
 import { MemoryCacheService } from './memory-cache.service'
 import { MemoryMailService } from './memory-mail.service'
 
-const ADMIN = { email: 'admin@example.com', password: 'correct-horse-battery' }
-const STAFF = { email: 'staff@example.com', password: 'another-long-password' }
+const ADMIN = { email: 'admin@example.com', password: 'Correct-horse-battery' }
+const STAFF = { email: 'staff@example.com', password: 'Another-long-password' }
 
 describe('Reports (e2e)', () => {
   let mongo: MongoMemoryServer

@@ -5,6 +5,7 @@ const actor = (permissions: string[], isSuperAdmin = false): AuthUser => ({
   id: '1',
   email: 'a@example.com',
   name: 'A',
+  phone: '',
   sessionId: 's',
   permissions,
   isSuperAdmin

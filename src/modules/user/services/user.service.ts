@@ -7,12 +7,12 @@ import { assertWithinOwnAccess } from '@app/common/auth/access-policy'
 import type { AuthUser } from '@app/common/auth/auth-user'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { paginate } from '@app/common/pagination/paginate'
-import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
+import { Paginated } from '@app/common/pagination/pagination'
 import { CacheService } from '@app/core/cache/cache.service'
 import { isSuperAdminRole, resolveAccess } from '../../role/services/role.access'
-import { RoleDocument } from '../../role/schemas/role.schema'
+import { MEMBER_ROLE_SLUG, RoleDocument } from '../../role/schemas/role.schema'
 import { ACCESS_CONTROL_LOCK, RoleService } from '../../role/services/role.service'
-import { CreateUserDto, UpdateUserDto } from '../dto/user.dto'
+import { CreateUserDto, UpdateUserDto, UserQueryDto } from '../dto/user.dto'
 import { hashPassword } from './password'
 import { User, UserDocument } from '../schemas/user.schema'
 
@@ -30,8 +30,12 @@ export class UserService implements OnModuleInit {
   }
 
   /** Newest first. */
-  findPage(query: ListQueryDto): Promise<Paginated<UserDocument>> {
-    return paginate(this.userModel, query, { searchFields: ['name', 'email'], sort: { createdAt: -1 } })
+  async findPage(query: UserQueryDto): Promise<Paginated<UserDocument>> {
+    return paginate(this.userModel, query, {
+      filter: query.staff ? await this.withoutMembersOnly() : {},
+      searchFields: ['name', 'email'],
+      sort: { createdAt: -1 }
+    })
   }
 
   async findById(id: string): Promise<UserDocument> {
@@ -97,6 +101,13 @@ export class UserService implements OnModuleInit {
       await this.assertNotLastSuperAdmin(user)
       await user.deleteOne()
     })
+  }
+
+  async updateProfile(id: string, changes: { name?: string; phone?: string }): Promise<UserDocument> {
+    const user = await this.findById(id)
+    if (changes.name !== undefined) user.name = changes.name
+    if (changes.phone !== undefined) user.phone = changes.phone
+    return user.save()
   }
 
   async changePassword(id: string, password: string): Promise<void> {
@@ -177,6 +188,16 @@ export class UserService implements OnModuleInit {
     })
     await assertValidSeed(dto)
     await this.insert(dto)
+  }
+
+  /** Keeps accounts without any role, so that none of them drops out of sight. */
+  private async withoutMembersOnly() {
+    const memberRole = (await this.roleService.findAll()).find(
+      (role) => role.isSystem && role.slug === MEMBER_ROLE_SLUG
+    )
+    if (!memberRole) return {}
+
+    return { $or: [{ roles: { $size: 0 } }, { roles: { $elemMatch: { $ne: memberRole._id } } }] }
   }
 
   private async insert(dto: CreateUserDto): Promise<UserDocument> {

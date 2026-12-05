@@ -113,6 +113,10 @@ export class Member {
   /** Internal to the office. */
   @Prop({ trim: true, maxlength: 2000 }) note?: string
 
+  /** Why the office refused, and whether the mail saying so went out. Set while `rejected`. */
+  @Prop({ trim: true, maxlength: 2000 }) rejectionReason?: string
+  @Prop({ enum: InvitationStatus }) rejectionMailStatus?: InvitationStatus
+
   /** Set while the status is `approved`. */
   @Prop() approvedAt?: Date
 

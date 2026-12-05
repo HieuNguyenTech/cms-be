@@ -3,9 +3,9 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import type { AuthUser } from '@app/common/auth/auth-user'
 import { CurrentUser } from '@app/common/decorators/current-user.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
-import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
+import { Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
-import { CreateUserDto, SetUserRolesDto, UpdateUserDto } from '../dto/user.dto'
+import { CreateUserDto, SetUserRolesDto, UpdateUserDto, UserQueryDto } from '../dto/user.dto'
 import { UserResponse } from '../dto/user.response'
 import { USER_PERMISSIONS } from '../user.permissions'
 import { UserService } from '../services/user.service'
@@ -18,7 +18,7 @@ export class UserController {
 
   @Get()
   @RequirePermissions(USER_PERMISSIONS.Read)
-  async list(@Query() query: ListQueryDto): Promise<Paginated<UserResponse>> {
+  async list(@Query() query: UserQueryDto): Promise<Paginated<UserResponse>> {
     return (await this.userService.findPage(query)).map(UserResponse.from)
   }
 

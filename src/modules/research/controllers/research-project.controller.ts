@@ -1,6 +1,7 @@
-import { Controller, Get, Param } from '@nestjs/common'
+import { Controller, Get, Param, Query } from '@nestjs/common'
 import { ApiTags } from '@nestjs/swagger'
 import { Public } from '@app/common/decorators/public.decorator'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ResearchProjectResponse } from '../dto/research-project.response'
 import { ResearchProjectService } from '../services/research-project.service'
 
@@ -14,6 +15,12 @@ export class ResearchProjectController {
   @Get()
   async list(): Promise<ResearchProjectResponse[]> {
     return (await this.researchService.findVisible()).map(ResearchProjectResponse.toPublic)
+  }
+
+  @Public()
+  @Get('search')
+  async search(@Query() query: ListQueryDto): Promise<Paginated<ResearchProjectResponse>> {
+    return (await this.researchService.searchVisible(query)).map(ResearchProjectResponse.toPublic)
   }
 
   @Public()

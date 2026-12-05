@@ -4,7 +4,7 @@ import type { AuthUser } from '@app/common/auth/auth-user'
 import { APP_CONFIG, AppConfig } from '@app/config/app-config'
 import { hashPassword, verifyPassword } from '../../user/services/password'
 import { UserService } from '../../user/services/user.service'
-import { ChangePasswordDto, LoginDto } from '../dto/auth.dto'
+import { ChangePasswordDto, LoginDto, UpdateProfileDto } from '../dto/auth.dto'
 import { TokenResponse } from '../dto/token.response'
 import { SessionService } from './session.service'
 
@@ -67,6 +67,7 @@ export class AuthService {
       id: session.userId,
       email: active.user.email,
       name: active.user.name,
+      phone: active.user.phone ?? '',
       sessionId: payload.sid,
       ...active.access
     }
@@ -74,6 +75,11 @@ export class AuthService {
 
   logout(user: AuthUser): Promise<void> {
     return this.sessionService.end(user.sessionId)
+  }
+
+  async updateProfile(actor: AuthUser, dto: UpdateProfileDto): Promise<AuthUser> {
+    const user = await this.userService.updateProfile(actor.id, dto)
+    return { ...actor, name: user.name, phone: user.phone ?? '' }
   }
 
   /** Signs out every session of the user, including the current one. */

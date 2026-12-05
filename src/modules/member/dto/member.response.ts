@@ -77,6 +77,8 @@ export class MemberResponse {
   attachments: MemberAttachmentResponse[]
   status: MemberStatus
   note?: string
+  rejectionReason?: string
+  rejectionMailStatus?: InvitationStatus
   approvedAt?: Date
   createdAt: Date
   updatedAt: Date
@@ -107,6 +109,8 @@ export class MemberResponse {
       })),
       status: member.status,
       note: member.note,
+      rejectionReason: member.rejectionReason,
+      rejectionMailStatus: member.rejectionMailStatus,
       approvedAt: member.approvedAt,
       createdAt: member.createdAt,
       account: member.account,

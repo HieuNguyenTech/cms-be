@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { ASSOCIATION_PERMISSIONS } from '../association.permissions'
 import { CreatePublicationDto, UpdatePublicationDto } from '../dto/publication.dto'
@@ -17,6 +18,12 @@ export class PublicationController {
   @Get()
   async list(): Promise<PublicationResponse[]> {
     return (await this.publicationService.findAll()).map(PublicationResponse.from)
+  }
+
+  @Public()
+  @Get('search')
+  async search(@Query() query: ListQueryDto): Promise<Paginated<PublicationResponse>> {
+    return (await this.publicationService.search(query)).map(PublicationResponse.from)
   }
 
   @Public()
