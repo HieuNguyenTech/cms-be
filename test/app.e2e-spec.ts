@@ -164,6 +164,28 @@ describe('API (e2e)', () => {
       expect(body.data.map((b: { order: number }) => b.order)).toEqual([1, 2])
     })
 
+    it('keeps the text and buttons of a banner', async () => {
+      const both = (vi: string, en: string) => ({ vi, en })
+      const content = {
+        label: both('Nhãn', 'Label'),
+        title: both('Tiêu đề', ''),
+        description: both('', ''),
+        primaryButton: { text: both('Xem', 'View'), url: both('/tra-cuu', 'https://example.com') },
+        secondaryButton: { text: both('', ''), url: both('', '') }
+      }
+      const banner = { imageUrl: 'https://example.com/a.jpg', ...content }
+      const created = await call('POST', '/association/banners', adminToken, banner)
+      expect(created.body.data).toMatchObject(content)
+
+      const url = `/association/banners/${created.body.data.id}`
+      const moved = await call('PATCH', url, adminToken, { order: 3 })
+      expect(moved.body.data).toMatchObject(content)
+
+      const unsafe = { text: both('Xem', ''), url: both('javascript:alert(1)', '') }
+      const refused = await call('PATCH', url, adminToken, { primaryButton: unsafe })
+      expect(refused.status).toBe(400)
+    })
+
     it('starts the introduction menu with the fixed parent and no pages', async () => {
       const { status, body } = await call('GET', '/association/introduction')
       expect(status).toBe(200)
@@ -1196,12 +1218,7 @@ describe('API (e2e)', () => {
   describe('approvals', () => {
     const pdf = Buffer.from('%PDF-1.4 application').toString('base64')
     const text = (value: string) => ({ vi: value, en: value })
-    let categoryId: string
-
-    beforeEach(async () => {
-      const category = { name: text('News'), slug: text('news') }
-      categoryId = (await call('POST', '/blog/categories', adminToken, category)).body.data.id
-    })
+    const memberNews = '000000000000000000000001'
 
     const join = async (email: string) => {
       const application = {
@@ -1219,9 +1236,10 @@ describe('API (e2e)', () => {
     }
 
     const write = async (token: string, slug = 'mine') => {
-      const post = { categoryId, title: text('Mine'), slug: text(slug) }
+      const post = { title: text('Mine'), slug: text(slug) }
       const created = await call('POST', '/member-portal/blog-posts', token, post)
       expect(created.status).toBe(201)
+      expect(created.body.data.categoryId).toBe(memberNews)
       return created.body.data.id as string
     }
 
@@ -1261,6 +1279,8 @@ describe('API (e2e)', () => {
 
       expect((await call('PATCH', url, member.token, { title: text('New') })).status).toBe(200)
       expect((await call('PATCH', url, member.token, { status: 'published' })).status).toBe(400)
+      expect((await call('PATCH', url, member.token, { categoryId: memberNews })).status).toBe(400)
+      expect((await call('DELETE', `/blog/categories/${memberNews}`, adminToken)).status).toBe(409)
       const second = (await send(member.token, 'blog', id)).body.data
       const show = (isPublished: boolean, token = member.token) =>
         call('PATCH', `${url}/visibility`, token, { isPublished })

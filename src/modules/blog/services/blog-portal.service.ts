@@ -8,6 +8,7 @@ import { ApprovalService } from '../../approval/services/approval.service'
 import { MemberService } from '../../member/services/member.service'
 import { BLOG_PERMISSIONS } from '../blog.permissions'
 import { CreateOwnBlogPostDto, UpdateOwnBlogPostDto } from '../dto/blog-portal.dto'
+import { MEMBER_NEWS_CATEGORY_ID } from '../schemas/blog-category.schema'
 import { BlogPost, BlogPostDocument, BlogPostStatus } from '../schemas/blog-post.schema'
 import { BlogPostService } from './blog-post.service'
 
@@ -52,7 +53,8 @@ export class BlogPortalService implements OnModuleInit {
   }
 
   async create(userId: string, dto: CreateOwnBlogPostDto): Promise<BlogPostDocument> {
-    return this.posts.create(dto, await this.owned.memberId(userId))
+    const memberId = await this.owned.memberId(userId)
+    return this.posts.create({ ...dto, categoryId: MEMBER_NEWS_CATEGORY_ID }, memberId)
   }
 
   update(userId: string, id: string, dto: UpdateOwnBlogPostDto): Promise<BlogPostDocument> {
