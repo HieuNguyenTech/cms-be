@@ -1,15 +1,17 @@
-import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common'
+import { ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { CreateBlogCategoryDto, UpdateBlogCategoryDto } from '../dto/blog-category.dto'
-import { BlogCategory, BlogCategoryDocument } from '../schemas/blog-category.schema'
+import { BlogCategory, BlogCategoryDocument, MEMBER_NEWS_CATEGORY_ID } from '../schemas/blog-category.schema'
 import { BlogPost } from '../schemas/blog-post.schema'
 
 const DUPLICATE_SLUG = 'A category with this slug already exists'
 
 @Injectable()
 export class BlogCategoryService implements OnModuleInit {
+  private readonly logger = new Logger(BlogCategoryService.name)
+
   constructor(
     @InjectModel(BlogCategory.name) private readonly categoryModel: Model<BlogCategory>,
     @InjectModel(BlogPost.name) private readonly postModel: Model<BlogPost>
@@ -17,6 +19,7 @@ export class BlogCategoryService implements OnModuleInit {
 
   async onModuleInit() {
     await this.categoryModel.init() // make sure unique indexes exist before the first write
+    await this.ensureMemberNews()
   }
 
   findAll(): Promise<BlogCategoryDocument[]> {
@@ -41,9 +44,35 @@ export class BlogCategoryService implements OnModuleInit {
 
   async delete(id: string): Promise<void> {
     const category = await this.findById(id)
+    if (category.id === MEMBER_NEWS_CATEGORY_ID) {
+      throw new ConflictException('This category is required by the system')
+    }
     if (await this.postModel.exists({ categoryId: category._id })) {
       throw new ConflictException('This category still has posts')
     }
     await category.deleteOne()
+  }
+
+  /** Creates the category of member posts once. Later changes by the office are kept. */
+  private async ensureMemberNews() {
+    try {
+      await this.categoryModel.updateOne(
+        { _id: MEMBER_NEWS_CATEGORY_ID },
+        {
+          $setOnInsert: {
+            name: { vi: 'Tin hội viên', en: 'Member news' },
+            slug: { vi: 'tin-hoi-vien', en: 'member-news' }
+          }
+        },
+        { upsert: true }
+      )
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error
+      // Another instance created it first, or another category holds the slug.
+      if (await this.categoryModel.exists({ _id: MEMBER_NEWS_CATEGORY_ID })) return
+      this.logger.error(
+        'The member news category was not created: another category uses the slug "tin-hoi-vien" or "member-news". Members cannot write posts until it is renamed and the app restarted.'
+      )
+    }
   }
 }

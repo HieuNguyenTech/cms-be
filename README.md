@@ -88,7 +88,7 @@ Phụ thuộc một chiều: `modules` -> `common` -> `core` -> `config`. ESLint
 | GET | `/api/media/:id/file` | công khai |
 | POST, DELETE | `/api/media`, `/api/media/:id` | `media:manage` |
 | GET | `/api/blog/categories`, `/api/blog/categories/:id` | công khai |
-| POST, PATCH, DELETE | `/api/blog/categories`, `/api/blog/categories/:id` | `blog:manage` |
+| POST, PATCH, DELETE | `/api/blog/categories`, `/api/blog/categories/:id` (không xóa được danh mục "Tin hội viên", id `000000000000000000000001`, nơi chứa bài của hội viên) | `blog:manage` |
 | GET | `/api/blog/posts?page=&limit=&categoryId=&tag=`, `/api/blog/posts/:id`, `/api/blog/posts/by-slug/:lang/:slug` | công khai |
 | POST, PATCH, DELETE | `/api/blog/posts`, `/api/blog/posts/:id` | `blog:manage` |
 | GET | `/api/blog/manage/posts?status=`, `/api/blog/manage/posts/:id` (gồm cả bài nháp) | `blog:manage` |
