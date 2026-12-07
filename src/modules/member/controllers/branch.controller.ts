@@ -15,7 +15,7 @@ import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
-import { AddBranchMembersDto, CreateBranchDto, UpdateBranchDto } from '../dto/branch.dto'
+import { AddBranchMembersDto, BranchQueryDto, CreateBranchDto, UpdateBranchDto } from '../dto/branch.dto'
 import {
   BranchMemberResponse,
   BranchResponse,
@@ -36,6 +36,13 @@ export class BranchController {
   @RequirePermissions(MEMBER_PERMISSIONS.Read)
   async list(): Promise<BranchResponse[]> {
     return (await this.branchService.findAll()).map(BranchResponse.from)
+  }
+
+  /** One page of the dashboard table, searched and filtered by status. */
+  @Get('search')
+  @RequirePermissions(MEMBER_PERMISSIONS.Read)
+  async search(@Query() query: BranchQueryDto): Promise<Paginated<BranchResponse>> {
+    return (await this.branchService.search(query)).map(BranchResponse.from)
   }
 
   /** Public branch network used by the website. */

@@ -14,6 +14,7 @@ import {
   MaxLength,
   ValidateNested
 } from 'class-validator'
+import { ListQueryDto } from '@app/common/pagination/pagination'
 import { IsOmittable } from '@app/common/validation/is-omittable.decorator'
 import { BranchStatus, MAX_BRANCH_DEPUTIES, toBranchName } from '../schemas/branch.schema'
 
@@ -77,4 +78,9 @@ export class AddBranchMembersDto {
   @ArrayUnique()
   @IsMongoId({ each: true })
   memberIds: string[]
+}
+
+/** One page of branches for the dashboard table. */
+export class BranchQueryDto extends ListQueryDto {
+  @IsOptional() @IsIn(Object.values(BranchStatus)) status?: BranchStatus
 }

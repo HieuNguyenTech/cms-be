@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   Equals,
   IsArray,
+  IsBoolean,
   IsBase64,
   IsEmail,
   IsIn,
@@ -125,4 +126,26 @@ export class MemberQueryDto extends ListQueryDto {
 export class MemberDirectoryQueryDto extends ListQueryDto {
   /** The exact name of a branch. */
   @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(150) branch?: string
+}
+
+/** Members added together from a spreadsheet, like `CreateMemberDto` each. */
+export class ImportMembersDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => CreateMemberDto)
+  members: CreateMemberDto[]
+
+  /** Mails each new account its password. Without it, the office sends them later. Default: true. */
+  @IsOptional() @IsBoolean() sendInvitation?: boolean
+}
+
+export class MemberExportQueryDto {
+  /** One status, or several separated by commas. */
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.split(',') : value))
+  @IsOptional()
+  @IsArray()
+  @IsIn(Object.values(MemberStatus), { each: true })
+  status?: MemberStatus[]
 }

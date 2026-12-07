@@ -72,3 +72,9 @@ export class BlogPostResponse extends BlogPostSummaryResponse {
     }
   }
 }
+
+export class BlogPostImportResponse {
+  created: number
+  /** `row` counts the posts sent from 1. */
+  failed: { row: number; title: string; message: string }[]
+}

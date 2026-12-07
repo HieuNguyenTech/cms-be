@@ -94,9 +94,15 @@ export class ProductService implements OnModuleInit {
 
   // The owner. Every method finds the member by the account, never by a value of the request.
 
-  async findOwnList(userId: string): Promise<ProductDocument[]> {
+  /** One page of the member's own products, drafts included. */
+  async findOwnPage(userId: string, query: ProductQueryDto): Promise<NamedPage> {
     const member = await this.memberService.findOwn(userId)
-    return this.productModel.find({ memberId: member._id }).sort({ updatedAt: -1, _id: -1 }).exec()
+    return this.named(
+      await this.paginateBy(
+        { ...query, memberId: undefined },
+        { memberId: member._id, ...(query.status && { status: query.status }) }
+      )
+    )
   }
 
   async findOwn(userId: string, id: string): Promise<ProductDocument> {

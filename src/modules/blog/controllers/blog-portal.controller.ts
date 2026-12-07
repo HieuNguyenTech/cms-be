@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import type { AuthUser } from '@app/common/auth/auth-user'
 import { CurrentUser } from '@app/common/decorators/current-user.decorator'
@@ -24,8 +25,11 @@ export class BlogPortalController {
   ) {}
 
   @Get()
-  async list(@CurrentUser() user: AuthUser): Promise<BlogPostSummaryResponse[]> {
-    return (await this.portal.findList(user.id)).map((post) => BlogPostSummaryResponse.from(post))
+  async list(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ListQueryDto
+  ): Promise<Paginated<BlogPostSummaryResponse>> {
+    return (await this.portal.findPage(user.id, query)).map((post) => BlogPostSummaryResponse.from(post))
   }
 
   @Get(':id')

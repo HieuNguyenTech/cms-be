@@ -15,6 +15,7 @@ import {
   CreateMemberApplicationDto,
   CreateMemberDto,
   MemberDirectoryQueryDto,
+  MemberExportQueryDto,
   MemberQueryDto,
   UpdateMemberDto
 } from '../dto/member.dto'
@@ -138,7 +139,7 @@ export class MemberService implements OnApplicationBootstrap {
   }
 
   /** A member added by the office: approved at once, with the account opened like on approval. */
-  async create(dto: CreateMemberDto): Promise<MemberDocument> {
+  async create(dto: CreateMemberDto, { invite = true }: { invite?: boolean } = {}): Promise<MemberDocument> {
     const email = dto.email.toLowerCase()
     // One at a time per email, so that sending the form twice does not add two members.
     const { id } = await this.cache.withLock(`member-email:${email}`, async () => {
@@ -154,9 +155,38 @@ export class MemberService implements OnApplicationBootstrap {
       })
     })
     return this.locked(id, async (member) => {
-      await this.accounts.open(member)
+      await this.accounts.open(member, { invite })
       return member.save()
     })
+  }
+
+  /** Adds each member like `create`, one after another; a row that fails does not stop the others. */
+  async importMany(
+    dtos: CreateMemberDto[],
+    invite = true
+  ): Promise<{ created: number; failed: { row: number; email: string; message: string }[] }> {
+    const failed: { row: number; email: string; message: string }[] = []
+    let created = 0
+    for (const [index, dto] of dtos.entries()) {
+      try {
+        await this.create(dto, { invite })
+        created++
+      } catch (error) {
+        failed.push({
+          row: index + 1,
+          email: dto.email,
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }
+    return { created, failed }
+  }
+
+  /** Every member with one of the statuses, newest first, for a spreadsheet. */
+  findForExport(query: MemberExportQueryDto): Promise<MemberDocument[]> {
+    const filter: FilterQuery<Member> = {}
+    if (query.status) filter.status = { $in: query.status }
+    return this.memberModel.find(filter).sort({ createdAt: -1 }).limit(10_000).exec()
   }
 
   /** Newest first, for the office. */

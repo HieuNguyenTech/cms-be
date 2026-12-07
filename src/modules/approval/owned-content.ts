@@ -1,5 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common'
 import { HydratedDocument, Model, Types } from 'mongoose'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { MemberService } from '../member/services/member.service'
 import { ApprovalRef, ApprovalSource, ApprovalSubject, ApprovalType } from './approval.types'
 import { ApprovalService } from './services/approval.service'
@@ -46,9 +48,14 @@ export class OwnedContent<T> implements ApprovalSource {
     return (await this.members.findOwn(userId))._id
   }
 
-  async findList(userId: string): Promise<HydratedDocument<T>[]> {
+  /** One page of the member's own records, newest change first. */
+  async findPage(
+    userId: string,
+    query: ListQueryDto,
+    searchFields: readonly string[]
+  ): Promise<Paginated<HydratedDocument<T>>> {
     const filter = { memberId: await this.memberId(userId) } as object
-    return this.model.find(filter).sort({ updatedAt: -1, _id: -1 }).exec() as Promise<HydratedDocument<T>[]>
+    return paginate(this.model, query, { filter, searchFields, sort: { updatedAt: -1 } })
   }
 
   async findOne(userId: string, id: string): Promise<HydratedDocument<T>> {

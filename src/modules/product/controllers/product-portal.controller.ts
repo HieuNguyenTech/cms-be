@@ -9,8 +9,10 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Res
 } from '@nestjs/common'
+import { Paginated } from '@app/common/pagination/pagination'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { FastifyReply } from 'fastify'
 import type { AuthUser } from '@app/common/auth/auth-user'
@@ -20,7 +22,7 @@ import { sendPdf } from '@app/common/http/send-pdf'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { VisibilityDto } from '../../approval/dto/visibility.dto'
 import { MEMBER_PERMISSIONS } from '../../member/member.permissions'
-import { SaveProductDto } from '../dto/product.dto'
+import { ProductQueryDto, SaveProductDto } from '../dto/product.dto'
 import { ProductResponse } from '../dto/product.response'
 import { ProductService } from '../services/product.service'
 
@@ -33,10 +35,12 @@ export class ProductPortalController {
   constructor(private readonly productService: ProductService) {}
 
   @Get()
-  async list(@CurrentUser() user: AuthUser): Promise<ProductResponse[]> {
-    const products = await this.productService.findOwnList(user.id)
-    const { categories } = await this.productService.names(products)
-    return products.map((product) =>
+  async list(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ProductQueryDto
+  ): Promise<Paginated<ProductResponse>> {
+    const { page, categories } = await this.productService.findOwnPage(user.id, query)
+    return page.map((product) =>
       ProductResponse.fromReview(product, undefined, categories.get(product.categoryId.toString()))
     )
   }

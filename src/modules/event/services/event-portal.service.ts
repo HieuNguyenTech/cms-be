@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
 import { EventResponse } from '../dto/event.response'
@@ -43,8 +44,8 @@ export class EventPortalService implements OnModuleInit {
     })
   }
 
-  findList(userId: string): Promise<CalendarEventDocument[]> {
-    return this.owned.findList(userId)
+  findPage(userId: string, query: ListQueryDto): Promise<Paginated<CalendarEventDocument>> {
+    return this.owned.findPage(userId, query, ['title.vi', 'title.en'])
   }
 
   findOne(userId: string, id: string): Promise<CalendarEventDocument> {

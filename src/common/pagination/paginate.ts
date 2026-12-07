@@ -12,6 +12,8 @@ export interface PageOptions<T> {
   sort: Record<string, 1 | -1>
   /** Fields to load or leave out, such as `-content`. */
   select?: string
+  /** How text is compared when sorting, such as Vietnamese names. */
+  collation?: { locale: string; strength?: number }
 }
 
 /** Combining marks, as decomposed text stores its accents. Literal: the database does not read `\u`. */
@@ -61,7 +63,7 @@ export function withSearch<T>(
 export async function paginate<T>(
   model: Model<T>,
   { page, limit, search }: ListQueryDto,
-  { filter = {}, searchFields, sort, select }: PageOptions<T>
+  { filter = {}, searchFields, sort, select, collation }: PageOptions<T>
 ): Promise<Paginated<HydratedDocument<T>>> {
   const where = withSearch(filter, search, searchFields)
   // The order of the keys is the order of the sort: `_id` must stay last.
@@ -72,6 +74,7 @@ export async function paginate<T>(
     .skip((page - 1) * limit)
     .limit(limit)
   if (select) find.select(select)
+  if (collation) find.collation(collation)
 
   const [items, total] = await Promise.all([find.exec(), model.countDocuments(where).exec()])
   return new Paginated(items as HydratedDocument<T>[], total, page, limit)

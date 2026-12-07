@@ -32,7 +32,11 @@ export class UserService implements OnModuleInit {
   /** Newest first. */
   async findPage(query: UserQueryDto): Promise<Paginated<UserDocument>> {
     return paginate(this.userModel, query, {
-      filter: query.staff ? await this.withoutMembersOnly() : {},
+      filter: {
+        ...(query.staff ? await this.withoutMembersOnly() : {}),
+        ...(query.roleId ? { roles: new Types.ObjectId(query.roleId) } : {}),
+        ...(query.disabled === undefined ? {} : { disabled: query.disabled ? true : { $ne: true } })
+      },
       searchFields: ['name', 'email'],
       sort: { createdAt: -1 }
     })

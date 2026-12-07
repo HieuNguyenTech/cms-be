@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { assertWithinOwnAccess } from '@app/common/auth/access-policy'
 import type { AuthUser } from '@app/common/auth/auth-user'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
@@ -35,6 +37,11 @@ export class RoleService implements OnModuleInit {
 
   findAll(): Promise<RoleDocument[]> {
     return this.roleModel.find().sort({ createdAt: 1 }).exec()
+  }
+
+  /** One page of the dashboard table. */
+  search(query: ListQueryDto): Promise<Paginated<RoleDocument>> {
+    return paginate(this.roleModel, query, { searchFields: ['name', 'slug'], sort: { createdAt: 1 } })
   }
 
   async findById(id: string): Promise<RoleDocument> {

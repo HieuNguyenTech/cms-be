@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { CreateProductCategoryDto, UpdateProductCategoryDto } from '../dto/product.dto'
 import {
@@ -27,6 +29,15 @@ export class ProductCategoryService implements OnModuleInit {
   /** All of them, by name: there are few enough to need no pages. */
   findAll(): Promise<ProductCategoryDocument[]> {
     return this.categoryModel.find().collation(PRODUCT_CATEGORY_COLLATION).sort({ name: 1, _id: 1 }).exec()
+  }
+
+  /** One page of the dashboard table, by name. */
+  search(query: ListQueryDto): Promise<Paginated<ProductCategoryDocument>> {
+    return paginate(this.categoryModel, query, {
+      searchFields: ['name', 'description'],
+      sort: { name: 1 },
+      collation: PRODUCT_CATEGORY_COLLATION
+    })
   }
 
   async findById(id: string): Promise<ProductCategoryDocument> {

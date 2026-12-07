@@ -122,3 +122,9 @@ export class MemberResponse {
     }
   }
 }
+
+export class MemberImportResponse {
+  created: number
+  /** `row` counts the members sent from 1. */
+  failed: { row: number; email: string; message: string }[]
+}

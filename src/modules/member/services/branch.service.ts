@@ -12,7 +12,7 @@ import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { paginate } from '@app/common/pagination/paginate'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { CacheService } from '@app/core/cache/cache.service'
-import { BranchOfficerDto, CreateBranchDto, UpdateBranchDto } from '../dto/branch.dto'
+import { BranchOfficerDto, BranchQueryDto, CreateBranchDto, UpdateBranchDto } from '../dto/branch.dto'
 import {
   Branch,
   BRANCH_NAME_COLLATION,
@@ -102,6 +102,17 @@ export class BranchService implements OnModuleInit, OnApplicationBootstrap {
       .sort({ name: 1, _id: 1 })
       .exec()
     return this.count(branches)
+  }
+
+  /** One page of the dashboard table, by name, with the member count of each branch. */
+  async search({ status, ...query }: BranchQueryDto): Promise<Paginated<CountedBranch>> {
+    const page = await paginate(this.branchModel, query, {
+      filter: status ? { status } : {},
+      searchFields: ['name', 'scope', 'leader.name', 'deputies.name'],
+      sort: { name: 1 },
+      collation: BRANCH_NAME_COLLATION
+    })
+    return new Paginated(await this.count(page.items), page.total, page.page, page.limit)
   }
 
   async findCounted(id: string): Promise<CountedBranch> {
