@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Query, Res } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Put, Query, Res } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { FastifyReply } from 'fastify'
 import type { AuthUser } from '@app/common/auth/auth-user'
@@ -9,7 +9,7 @@ import { sendPdf } from '@app/common/http/send-pdf'
 import { Paginated } from '@app/common/pagination/pagination'
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { VisibilityDto } from '../../approval/dto/visibility.dto'
-import { ProductQueryDto, PublicProductQueryDto, ReviewProductDto } from '../dto/product.dto'
+import { ProductQueryDto, PublicProductQueryDto, ReviewProductDto, SaveProductDto } from '../dto/product.dto'
 import { ProductResponse, PublicProductResponse } from '../dto/product.response'
 import { PRODUCT_PERMISSIONS } from '../product.permissions'
 import { ProductService } from '../services/product.service'
@@ -52,6 +52,17 @@ export class ProductController {
   async manageDocument(@Param('id', ParseObjectIdPipe) id: string, @Res() reply: FastifyReply) {
     const { name, stream } = await this.productService.openDocument(await this.productService.findById(id))
     return sendPdf(reply, name, stream)
+  }
+
+  /** The office corrects the content, whatever the state of the product. */
+  @ApiBearerAuth()
+  @Put('manage/:id')
+  @RequirePermissions(PRODUCT_PERMISSIONS.Manage)
+  async manageUpdate(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: SaveProductDto
+  ): Promise<ProductResponse> {
+    return ProductResponse.fromReview(await this.productService.manageUpdate(id, dto))
   }
 
   @ApiBearerAuth()
