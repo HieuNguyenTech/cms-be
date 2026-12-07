@@ -134,6 +134,13 @@ export class ProductService implements OnModuleInit {
 
   private async saveOwn(userId: string, id: string, dto: SaveProductDto): Promise<ProductDocument> {
     const product = await this.findEditable(userId, id)
+    product.set({ status: ProductStatus.Draft, rejectReason: undefined, isPublished: false })
+    product.$inc('revision', 1)
+    return this.saveChanges(product, dto)
+  }
+
+  /** Writes the fields and the file of a save; the caller sets what else changes. */
+  private async saveChanges(product: ProductDocument, dto: SaveProductDto): Promise<ProductDocument> {
     await this.checkCategory(dto.categoryId)
     const previous = product.document
     const { document: upload, removeDocument, ...fields } = dto
@@ -142,8 +149,6 @@ export class ProductService implements OnModuleInit {
     product.set(fields)
     for (const key of OPTIONAL_FIELDS) product.set(key, dto[key])
     if (uploaded || removeDocument) product.set('document', uploaded)
-    product.set({ status: ProductStatus.Draft, rejectReason: undefined, isPublished: false })
-    product.$inc('revision', 1)
 
     try {
       await product.save()
@@ -235,6 +240,17 @@ export class ProductService implements OnModuleInit {
       throw new BadRequestException('This product is a draft: its owner has not submitted it')
     }
     throw new ConflictException('The owner has changed this product: read it again')
+  }
+
+  /**
+   * The office corrects a product, also while its request waits. The status, the visibility and the
+   * revision stay: the waiting request can still be approved, with the corrected content.
+   */
+  async manageUpdate(id: string, dto: SaveProductDto): Promise<ProductDocument> {
+    await this.findById(id)
+    return this.approvals.locked(ApprovalType.Product, id, async () =>
+      this.saveChanges(await this.findById(id), dto)
+    )
   }
 
   async delete(id: string): Promise<void> {
