@@ -1,7 +1,8 @@
 import { applyDecorators } from '@nestjs/common'
-import { Transform } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsIn,
@@ -10,7 +11,8 @@ import {
   IsString,
   IsUrl,
   MaxLength,
-  ValidateIf
+  ValidateIf,
+  ValidateNested
 } from 'class-validator'
 import { ListQueryDto } from '@app/common/pagination/pagination'
 import { IsOmittable } from '@app/common/validation/is-omittable.decorator'
@@ -157,6 +159,27 @@ export class BlogPostQueryDto extends ListQueryDto {
 
 /** For managers, who also see drafts. */
 export class ManageBlogPostQueryDto extends BlogPostQueryDto {
+  @IsOptional()
+  @IsIn(Object.values(BlogPostStatus))
+  status?: BlogPostStatus
+}
+
+/** Posts added together from a spreadsheet, like `CreateBlogPostDto` each. */
+export class ImportBlogPostsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => CreateBlogPostDto)
+  posts: CreateBlogPostDto[]
+}
+
+/** Every post that matches, unpaged, for a spreadsheet. */
+export class BlogPostExportQueryDto {
+  @IsOptional()
+  @IsMongoId()
+  categoryId?: string
+
   @IsOptional()
   @IsIn(Object.values(BlogPostStatus))
   status?: BlogPostStatus

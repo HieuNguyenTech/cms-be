@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
 import { ResearchProjectResponse } from '../dto/research-project.response'
@@ -52,8 +53,8 @@ export class ResearchPortalService implements OnModuleInit {
     })
   }
 
-  findList(userId: string): Promise<ResearchProjectHydrated[]> {
-    return this.owned.findList(userId)
+  findPage(userId: string, query: ListQueryDto): Promise<Paginated<ResearchProjectHydrated>> {
+    return this.owned.findPage(userId, query, ['title.vi', 'title.en', 'code'])
   }
 
   findOne(userId: string, id: string): Promise<ResearchProjectHydrated> {

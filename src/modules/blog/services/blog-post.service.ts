@@ -5,7 +5,12 @@ import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { paginate } from '@app/common/pagination/paginate'
 import { Paginated } from '@app/common/pagination/pagination'
 import { MediaService } from '@app/modules/media/services/media.service'
-import { CreateBlogPostDto, ManageBlogPostQueryDto, UpdateBlogPostDto } from '../dto/blog-post.dto'
+import {
+  BlogPostExportQueryDto,
+  CreateBlogPostDto,
+  ManageBlogPostQueryDto,
+  UpdateBlogPostDto
+} from '../dto/blog-post.dto'
 import { BlogCategory, BlogCategoryDocument } from '../schemas/blog-category.schema'
 import { BLOG_IMAGE_FIELDS, BlogPost, BlogPostDocument, BlogPostStatus } from '../schemas/blog-post.schema'
 
@@ -50,6 +55,35 @@ export class BlogPostService implements OnModuleInit {
       sort: { createdAt: -1 },
       select: '-content'
     })
+  }
+
+  /** Every matching post with its content, newest first, for a spreadsheet. */
+  findForExport(query: BlogPostExportQueryDto): Promise<BlogPostDocument[]> {
+    const filter: FilterQuery<BlogPost> = {}
+    if (query.status) filter.status = query.status
+    if (query.categoryId) filter.categoryId = query.categoryId
+    return this.postModel.find(filter).sort({ createdAt: -1 }).limit(5000).exec()
+  }
+
+  /** Adds each post like `create`, one after another; a row that fails does not stop the others. */
+  async importMany(
+    dtos: CreateBlogPostDto[]
+  ): Promise<{ created: number; failed: { row: number; title: string; message: string }[] }> {
+    const failed: { row: number; title: string; message: string }[] = []
+    let created = 0
+    for (const [index, dto] of dtos.entries()) {
+      try {
+        await this.create(dto)
+        created++
+      } catch (error) {
+        failed.push({
+          row: index + 1,
+          title: dto.title.vi,
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }
+    return { created, failed }
   }
 
   findById(id: string): Promise<BlogPostDocument> {

@@ -29,8 +29,11 @@ export class MemberAccountService {
     private readonly roleService: RoleService
   ) {}
 
-  /** For a member who was just approved. Creates the account and sends its password, once. */
-  async open(member: MemberDocument): Promise<void> {
+  /**
+   * For a member who was just approved. Creates the account and sends its password, once. Without
+   * `invite`, no mail goes out: the office sends a new password later.
+   */
+  async open(member: MemberDocument, { invite = true }: { invite?: boolean } = {}): Promise<void> {
     if (member.userId) {
       await this.userService.setMemberAccountDisabled(member.userId.toString(), await this.roleId(), false)
       return
@@ -51,7 +54,7 @@ export class MemberAccountService {
     member.account = MemberAccount.Created
     // Saved before the mail goes out: the account must be known even if sending it fails.
     await member.save()
-    await this.invite(member, password)
+    if (invite) await this.invite(member, password)
   }
 
   /** Sends a new password, for an invitation that did not arrive. */

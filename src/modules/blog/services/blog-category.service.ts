@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
+import { paginate } from '@app/common/pagination/paginate'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { CreateBlogCategoryDto, UpdateBlogCategoryDto } from '../dto/blog-category.dto'
 import { BlogCategory, BlogCategoryDocument, MEMBER_NEWS_CATEGORY_ID } from '../schemas/blog-category.schema'
@@ -24,6 +26,14 @@ export class BlogCategoryService implements OnModuleInit {
 
   findAll(): Promise<BlogCategoryDocument[]> {
     return this.categoryModel.find().sort({ order: 1, createdAt: 1, _id: 1 }).exec()
+  }
+
+  /** One page of the dashboard table, in display order. */
+  search(query: ListQueryDto): Promise<Paginated<BlogCategoryDocument>> {
+    return paginate(this.categoryModel, query, {
+      searchFields: ['name.vi', 'name.en', 'slug.vi', 'slug.en'],
+      sort: { order: 1, createdAt: 1 }
+    })
   }
 
   async findById(id: string): Promise<BlogCategoryDocument> {

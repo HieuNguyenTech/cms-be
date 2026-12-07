@@ -15,6 +15,16 @@ export class UserQueryDto extends ListQueryDto {
   @Transform(toBoolean)
   @IsBoolean()
   staff?: boolean
+
+  @IsOmittable()
+  @IsMongoId()
+  roleId?: string
+
+  /** `true` for the locked accounts, `false` for the others. */
+  @IsOmittable()
+  @Transform(toBoolean)
+  @IsBoolean()
+  disabled?: boolean
 }
 
 export class SetUserRolesDto {

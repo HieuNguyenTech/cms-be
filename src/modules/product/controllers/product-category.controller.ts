@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
@@ -29,6 +30,18 @@ export class ProductCategoryController {
       this.categoryService.countProducts()
     ])
     return categories.map((category) => ProductCategoryResponse.from(category, counts.get(category.id) ?? 0))
+  }
+
+  /** One page of the dashboard table, with the number of products in each category. */
+  @ApiBearerAuth()
+  @Get('manage/search')
+  @RequirePermissions(PRODUCT_PERMISSIONS.Read)
+  async manageSearch(@Query() query: ListQueryDto): Promise<Paginated<ProductCategoryResponse>> {
+    const [page, counts] = await Promise.all([
+      this.categoryService.search(query),
+      this.categoryService.countProducts()
+    ])
+    return page.map((category) => ProductCategoryResponse.from(category, counts.get(category.id) ?? 0))
   }
 
   @ApiBearerAuth()

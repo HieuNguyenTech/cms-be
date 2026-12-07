@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
+import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
@@ -17,6 +18,13 @@ export class BlogCategoryController {
   @Get()
   async list(): Promise<BlogCategoryResponse[]> {
     return (await this.categoryService.findAll()).map(BlogCategoryResponse.from)
+  }
+
+  /** One page of the dashboard table. */
+  @Public()
+  @Get('search')
+  async search(@Query() query: ListQueryDto): Promise<Paginated<BlogCategoryResponse>> {
+    return (await this.categoryService.search(query)).map(BlogCategoryResponse.from)
   }
 
   @Public()
