@@ -7,6 +7,8 @@ import { RequirePermissions } from '@app/common/decorators/require-permissions.d
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { VisibilityDto } from '../../approval/dto/visibility.dto'
 import { MEMBER_PERMISSIONS } from '../../member/member.permissions'
+import { PublishingType, type RecordSchedule } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
 import { CreateOwnBlogPostDto, UpdateOwnBlogPostDto } from '../dto/blog-portal.dto'
 import { BlogPostResponse, BlogPostSummaryResponse } from '../dto/blog-post.response'
 import { BlogPostDocument } from '../schemas/blog-post.schema'
@@ -21,15 +23,22 @@ import { BlogPostService } from '../services/blog-post.service'
 export class BlogPortalController {
   constructor(
     private readonly portal: BlogPortalService,
-    private readonly posts: BlogPostService
+    private readonly posts: BlogPostService,
+    private readonly publishing: PublishingService
   ) {}
 
   @Get()
   async list(
     @CurrentUser() user: AuthUser,
     @Query() query: ListQueryDto
-  ): Promise<Paginated<BlogPostSummaryResponse>> {
-    return (await this.portal.findPage(user.id, query)).map((post) => BlogPostSummaryResponse.from(post))
+  ): Promise<Paginated<BlogPostSummaryResponse & { schedule: RecordSchedule | null }>> {
+    const page = await this.portal.findPage(user.id, query)
+    const ids = page.items.map((post) => post.id as string)
+    const schedules = await this.publishing.readSchedules(PublishingType.Blog, ids)
+    return page.map((post) => ({
+      ...BlogPostSummaryResponse.from(post),
+      schedule: schedules(post.id as string)
+    }))
   }
 
   @Get(':id')

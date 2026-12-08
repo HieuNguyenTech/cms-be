@@ -91,6 +91,14 @@ export class OwnedContent<T> implements ApprovalSource {
     })
   }
 
+  /** Only an approved record of the member may be scheduled to be shown or hidden. */
+  async checkApproved(userId: string, id: string): Promise<void> {
+    const record = await this.findOne(userId, id)
+    if (!this.options.isApproved(record)) {
+      throw new ConflictException(`Only an approved ${this.options.name.toLowerCase()} can be scheduled`)
+    }
+  }
+
   delete(userId: string, id: string): Promise<void> {
     return this.change(userId, id, () => this.options.remove(id))
   }

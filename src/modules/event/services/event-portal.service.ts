@@ -7,6 +7,8 @@ import { ApprovalType } from '../../approval/approval.types'
 import { OwnedContent } from '../../approval/owned-content'
 import { ApprovalService } from '../../approval/services/approval.service'
 import { MemberService } from '../../member/services/member.service'
+import { PublishingType } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
 import { EVENT_PERMISSIONS } from '../event.permissions'
 import { CreateOwnEventDto, UpdateOwnEventDto } from '../dto/event-portal.dto'
 import { CalendarEvent, CalendarEventDocument, EventStatus } from '../schemas/event.schema'
@@ -21,10 +23,12 @@ export class EventPortalService implements OnModuleInit {
     @InjectModel(CalendarEvent.name) private readonly model: Model<CalendarEvent>,
     private readonly events: EventService,
     private readonly members: MemberService,
-    private readonly approvals: ApprovalService
+    private readonly approvals: ApprovalService,
+    private readonly publishing: PublishingService
   ) {}
 
   onModuleInit() {
+    this.publishing.registerOwner(PublishingType.Event, (userId, id) => this.owned.checkApproved(userId, id))
     this.owned = new OwnedContent<CalendarEvent>(this.model, this.members, this.approvals, {
       type: ApprovalType.Event,
       permission: EVENT_PERMISSIONS.Manage,
@@ -60,8 +64,10 @@ export class EventPortalService implements OnModuleInit {
     return this.owned.change(userId, id, () => this.events.update(id, dto))
   }
 
-  setVisibility(userId: string, id: string, isPublished: boolean): Promise<CalendarEventDocument> {
-    return this.owned.setVisibility(userId, id, isPublished)
+  async setVisibility(userId: string, id: string, isPublished: boolean): Promise<CalendarEventDocument> {
+    const record = await this.owned.setVisibility(userId, id, isPublished)
+    await this.events.statusChangedByHand(id, record.status)
+    return record
   }
 
   delete(userId: string, id: string): Promise<void> {

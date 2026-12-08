@@ -7,6 +7,8 @@ import { RequirePermissions } from '@app/common/decorators/require-permissions.d
 import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { VisibilityDto } from '../../approval/dto/visibility.dto'
 import { MEMBER_PERMISSIONS } from '../../member/member.permissions'
+import { PublishingType, type RecordSchedule } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
 import { CreateOwnEventDto, UpdateOwnEventDto } from '../dto/event-portal.dto'
 import { EventResponse, EventSummaryResponse } from '../dto/event.response'
 import { CalendarEventDocument } from '../schemas/event.schema'
@@ -18,14 +20,23 @@ import { EventPortalService } from '../services/event-portal.service'
 @Controller('member-portal/events')
 @RequirePermissions(MEMBER_PERMISSIONS.Portal)
 export class EventPortalController {
-  constructor(private readonly portal: EventPortalService) {}
+  constructor(
+    private readonly portal: EventPortalService,
+    private readonly publishing: PublishingService
+  ) {}
 
   @Get()
   async list(
     @CurrentUser() user: AuthUser,
     @Query() query: ListQueryDto
-  ): Promise<Paginated<EventSummaryResponse>> {
-    return (await this.portal.findPage(user.id, query)).map((event) => EventSummaryResponse.from(event))
+  ): Promise<Paginated<EventSummaryResponse & { schedule: RecordSchedule | null }>> {
+    const page = await this.portal.findPage(user.id, query)
+    const ids = page.items.map((event) => event.id as string)
+    const schedules = await this.publishing.readSchedules(PublishingType.Event, ids)
+    return page.map((event) => ({
+      ...EventSummaryResponse.from(event),
+      schedule: schedules(event.id as string)
+    }))
   }
 
   @Get(':id')

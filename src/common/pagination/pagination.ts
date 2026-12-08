@@ -9,7 +9,7 @@ export const MAX_PAGE = 100_000
 export const MAX_SEARCH_LENGTH = 100
 
 /** An empty search box means no search. Composed characters, as the stored text normally has. */
-const toSearchText = ({ value }: { value: unknown }) =>
+export const toSearchText = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.normalize('NFC').trim() || undefined : value
 
 /** The query of every paginated list. Extend it to add the filters of one list. */

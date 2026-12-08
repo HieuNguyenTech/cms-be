@@ -2,12 +2,14 @@ import { ConflictException, Injectable, Logger, NotFoundException, OnModuleInit 
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, Model, Types } from 'mongoose'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
-import { paginate } from '@app/common/pagination/paginate'
+import { paginate, withSearch } from '@app/common/pagination/paginate'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { MailService } from '@app/core/mail/mail.service'
 import {
+  AllRegistrationsQueryDto,
   CreateEventRegistrationDto,
   EventRegistrationQueryDto,
+  RegistrationExportQueryDto,
   UpdateEventRegistrationDto
 } from '../dto/event-registration.dto'
 import { registrationClosesAt } from '../event.rules'
@@ -21,6 +23,23 @@ import { CalendarEvent, CalendarEventDocument, EventStatus } from '../schemas/ev
 const DUPLICATE_EMAIL = 'This email is already registered for the event'
 const NOT_ENOUGH_SEATS = 'There are not enough seats left'
 const CLOSED = 'Registration for this event is closed'
+
+const REGISTRATION_SEARCH = ['name', 'organization', 'email'] as const
+/** Only what a row of the list shows of the event. */
+const EVENT_OF_REGISTRATION = { path: 'eventId', select: 'title startAt' }
+const MAX_EXPORT = 10000
+
+/** A registration whose `eventId` is replaced by its event; `null` once the event is deleted. */
+export type RegistrationWithEvent = Omit<EventRegistrationDocument, 'eventId'> & {
+  eventId: Pick<CalendarEventDocument, 'id' | 'title' | 'startAt'> | null
+}
+
+function allFilter({ eventId, status }: { eventId?: string; status?: RegistrationStatus }) {
+  const filter: FilterQuery<EventRegistration> = {}
+  if (eventId) filter.eventId = eventId
+  if (status) filter.status = status
+  return filter
+}
 
 const vietnamTime = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
@@ -75,9 +94,32 @@ export class EventRegistrationService implements OnModuleInit {
     if (query.status) filter.status = query.status
     return paginate(this.registrationModel, query, {
       filter,
-      searchFields: ['name', 'organization', 'email'],
+      searchFields: REGISTRATION_SEARCH,
       sort: { createdAt: -1 }
     })
+  }
+
+  /** Every registration, newest first, with its event. */
+  async findAll(query: AllRegistrationsQueryDto): Promise<Paginated<RegistrationWithEvent>> {
+    const page = await paginate(this.registrationModel, query, {
+      filter: allFilter(query),
+      searchFields: REGISTRATION_SEARCH,
+      sort: { createdAt: -1 }
+    })
+    const items = await this.registrationModel.populate(page.items, EVENT_OF_REGISTRATION)
+    return new Paginated(items as unknown as RegistrationWithEvent[], page.total, page.page, page.limit)
+  }
+
+  /** The registrations that match the list filters, unpaged, for a spreadsheet. */
+  async findForExport(query: RegistrationExportQueryDto): Promise<RegistrationWithEvent[]> {
+    const where = withSearch(allFilter(query), query.search, REGISTRATION_SEARCH)
+    const items = await this.registrationModel
+      .find(where)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(MAX_EXPORT)
+      .populate(EVENT_OF_REGISTRATION)
+      .exec()
+    return items as unknown as RegistrationWithEvent[]
   }
 
   /** The events to follow registrations of, latest first. */

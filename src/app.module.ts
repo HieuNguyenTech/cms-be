@@ -6,6 +6,7 @@ import { CacheModule } from './core/cache/cache.module'
 import { DatabaseModule } from './core/database/database.module'
 import { MailModule } from './core/mail/mail.module'
 import { ApprovalModule } from './modules/approval/approval.module'
+import { PublishingModule } from './modules/publishing/publishing.module'
 import { AssociationModule } from './modules/association/association.module'
 import { AuthModule } from './modules/auth/auth.module'
 import { BlogModule } from './modules/blog/blog.module'
@@ -49,6 +50,7 @@ import { SearchModule } from './modules/search/search.module'
     LegalModule,
     ResearchModule,
     ApprovalModule,
+    PublishingModule,
     ReportModule,
     SearchModule
   ],

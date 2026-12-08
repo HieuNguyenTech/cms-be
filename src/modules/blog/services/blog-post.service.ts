@@ -16,6 +16,9 @@ import { BLOG_IMAGE_FIELDS, BlogPost, BlogPostDocument, BlogPostStatus } from '.
 
 import { ApprovalStatus, ApprovalType } from '../../approval/approval.types'
 import { ApprovalService } from '../../approval/services/approval.service'
+import { PublishingType } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
+import { BLOG_PERMISSIONS } from '../blog.permissions'
 
 const DUPLICATE_SLUG = 'A post with this slug already exists'
 
@@ -35,11 +38,23 @@ export class BlogPostService implements OnModuleInit {
     @InjectModel(BlogPost.name) private readonly postModel: Model<BlogPost>,
     @InjectModel(BlogCategory.name) private readonly categoryModel: Model<BlogCategory>,
     private readonly approvals: ApprovalService,
-    private readonly mediaService: MediaService
+    private readonly mediaService: MediaService,
+    private readonly publishing: PublishingService
   ) {}
 
   async onModuleInit() {
     await this.postModel.init() // make sure unique indexes exist before the first write
+    this.publishing.register({
+      type: PublishingType.Blog,
+      permission: BLOG_PERMISSIONS.Manage,
+      title: async (id) => {
+        const { title } = await this.findById(id)
+        return title.vi || title.en || ''
+      },
+      publish: async (id) => {
+        await this.update(id, { status: BlogPostStatus.Published }, { scheduled: true })
+      }
+    })
   }
 
   /** Newest first. The content is not loaded. */
@@ -121,8 +136,10 @@ export class BlogPostService implements OnModuleInit {
     return rejectDuplicate(this.postModel.create({ ...dto, memberId }), DUPLICATE_SLUG)
   }
 
-  async update(id: string, dto: UpdateBlogPostDto): Promise<BlogPostDocument> {
+  /** `scheduled` when the publishing worker makes the change. */
+  async update(id: string, dto: UpdateBlogPostDto, { scheduled = false } = {}): Promise<BlogPostDocument> {
     const post = await this.findById(id)
+    const previousStatus = post.status
     await this.checkReferences(dto, post.id as string)
     const previousImages = imagesOf(post)
     post.set(dto)
@@ -132,6 +149,8 @@ export class BlogPostService implements OnModuleInit {
     if (dto.status === BlogPostStatus.Published) {
       await this.approvals.settle(ApprovalType.Blog, id, ApprovalStatus.Approved)
     }
+    if (!scheduled && dto.status && dto.status !== previousStatus)
+      await this.statusChangedByHand(id, dto.status)
     return saved
   }
 
@@ -146,6 +165,12 @@ export class BlogPostService implements OnModuleInit {
     )
     if (!post.memberId) await this.removeUnusedImages(imagesOf(post))
     await this.approvals.discard(ApprovalType.Blog, id)
+    await this.publishing.discard(PublishingType.Blog, id)
+  }
+
+  /** Published by hand: the planned publishing is no longer needed. */
+  async statusChangedByHand(id: string, status: BlogPostStatus): Promise<void> {
+    if (status === BlogPostStatus.Published) await this.publishing.discard(PublishingType.Blog, id)
   }
 
   private async findOne(filter: FilterQuery<BlogPost>): Promise<BlogPostDocument> {

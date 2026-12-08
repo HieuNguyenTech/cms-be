@@ -10,6 +10,7 @@ import { BlogCategoryService } from './services/blog-category.service'
 import { BlogPostService } from './services/blog-post.service'
 
 import { ApprovalModule } from '../approval/approval.module'
+import { PublishingModule } from '../publishing/publishing.module'
 
 import { MemberModule } from '../member/member.module'
 
@@ -21,6 +22,7 @@ import { BlogPortalService } from './services/blog-portal.service'
   imports: [
     MemberModule,
     ApprovalModule,
+    PublishingModule,
     MediaModule,
     MongooseModule.forFeature([
       { name: BlogCategory.name, schema: BlogCategorySchema },
