@@ -1,6 +1,17 @@
 import { Transform } from 'class-transformer'
-import { IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator'
-import { ListQueryDto } from '@app/common/pagination/pagination'
+import {
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  MaxLength,
+  Min
+} from 'class-validator'
+import { ListQueryDto, MAX_SEARCH_LENGTH, toSearchText } from '@app/common/pagination/pagination'
 import { IsOmittable } from '@app/common/validation/is-omittable.decorator'
 import { MAX_ATTENDEES } from '../event.rules'
 import { RegistrationStatus } from '../schemas/event-registration.schema'
@@ -25,4 +36,28 @@ export class EventRegistrationQueryDto extends ListQueryDto {
   @IsOptional()
   @IsIn(Object.values(RegistrationStatus))
   status?: RegistrationStatus
+}
+
+/** Every registration, optionally of one event. */
+export class AllRegistrationsQueryDto extends EventRegistrationQueryDto {
+  @IsOptional()
+  @IsMongoId()
+  eventId?: string
+}
+
+/** The same filters as the list, unpaged, for a spreadsheet. */
+export class RegistrationExportQueryDto {
+  @IsOptional()
+  @IsMongoId()
+  eventId?: string
+
+  @IsOptional()
+  @IsIn(Object.values(RegistrationStatus))
+  status?: RegistrationStatus
+
+  @IsOptional()
+  @Transform(toSearchText)
+  @IsString()
+  @MaxLength(MAX_SEARCH_LENGTH)
+  search?: string
 }

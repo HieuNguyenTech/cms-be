@@ -18,6 +18,9 @@ import { EventSpeakerService } from './event-speaker.service'
 
 import { ApprovalStatus, ApprovalType } from '../../approval/approval.types'
 import { ApprovalService } from '../../approval/services/approval.service'
+import { PublishingType } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
+import { EVENT_PERMISSIONS } from '../event.permissions'
 
 const DUPLICATE_SLUG = 'An event with this slug already exists'
 const HAS_REGISTRATIONS = 'This event still has registrations'
@@ -29,11 +32,23 @@ export class EventService implements OnModuleInit {
     @InjectModel(EventRegistration.name) private readonly registrationModel: Model<EventRegistration>,
     private readonly approvals: ApprovalService,
     private readonly mediaService: MediaService,
-    private readonly speakerService: EventSpeakerService
+    private readonly speakerService: EventSpeakerService,
+    private readonly publishing: PublishingService
   ) {}
 
   async onModuleInit() {
     await this.eventModel.init() // make sure unique indexes exist before the first write
+    this.publishing.register({
+      type: PublishingType.Event,
+      permission: EVENT_PERMISSIONS.Manage,
+      title: async (id) => {
+        const { title } = await this.findById(id)
+        return title.vi || title.en || ''
+      },
+      publish: async (id) => {
+        await this.update(id, { status: EventStatus.Published }, { scheduled: true })
+      }
+    })
   }
 
   /** By start time, in the given order. The content is not loaded. */
@@ -70,8 +85,10 @@ export class EventService implements OnModuleInit {
     return rejectDuplicate(this.eventModel.create({ ...dto, speakers, memberId }), DUPLICATE_SLUG)
   }
 
-  async update(id: string, dto: UpdateEventDto): Promise<CalendarEventDocument> {
+  /** `scheduled` when the publishing worker makes the change. */
+  async update(id: string, dto: UpdateEventDto, { scheduled = false } = {}): Promise<CalendarEventDocument> {
     const event = await this.findById(id)
+    const previousStatus = event.status
     const previousImage = event.coverImageUrl
     const { speakers, ...fields } = dto
     if (speakers) event.set('speakers', await this.speakerService.resolve(speakers, event.speakers))
@@ -83,6 +100,8 @@ export class EventService implements OnModuleInit {
     if (dto.status === EventStatus.Published) {
       await this.approvals.settle(ApprovalType.Event, id, ApprovalStatus.Approved)
     }
+    if (!scheduled && dto.status && dto.status !== previousStatus)
+      await this.statusChangedByHand(id, dto.status)
     return saved
   }
 
@@ -97,6 +116,12 @@ export class EventService implements OnModuleInit {
     if (!deletedCount) throw new ConflictException(HAS_REGISTRATIONS)
     if (!event.memberId) await this.removeUnusedImage(event.coverImageUrl)
     await this.approvals.discard(ApprovalType.Event, id)
+    await this.publishing.discard(PublishingType.Event, id)
+  }
+
+  /** Published by hand: the planned publishing is no longer needed. */
+  async statusChangedByHand(id: string, status: EventStatus): Promise<void> {
+    if (status === EventStatus.Published) await this.publishing.discard(PublishingType.Event, id)
   }
 
   private async findOne(filter: FilterQuery<CalendarEvent>): Promise<CalendarEventDocument> {

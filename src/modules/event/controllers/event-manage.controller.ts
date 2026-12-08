@@ -2,6 +2,8 @@ import { Controller, Get, Param, Query } from '@nestjs/common'
 import { ApprovalType } from '../../approval/approval.types'
 import { readApprovals, type RecordApproval } from '../../approval/record-approval'
 import { ApprovalService } from '../../approval/services/approval.service'
+import { PublishingType, type RecordSchedule } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
@@ -21,15 +23,28 @@ export class EventManageController {
   constructor(
     private readonly eventService: EventService,
     private readonly speakerService: EventSpeakerService,
-    private readonly approvals: ApprovalService
+    private readonly approvals: ApprovalService,
+    private readonly publishing: PublishingService
   ) {}
 
   /** Latest first. */
   @Get()
-  async list(@Query() query: ManageEventQueryDto): Promise<Paginated<EventSummaryResponse & RecordApproval>> {
+  async list(
+    @Query() query: ManageEventQueryDto
+  ): Promise<Paginated<EventSummaryResponse & RecordApproval & { schedule: RecordSchedule | null }>> {
     const page = await this.eventService.findPage(query, -1)
-    const approval = await readApprovals(this.approvals, ApprovalType.Event, page.items)
-    return page.map((event) => ({ ...EventSummaryResponse.from(event), ...approval(event) }))
+    const [approval, schedules] = await Promise.all([
+      readApprovals(this.approvals, ApprovalType.Event, page.items),
+      this.publishing.readSchedules(
+        PublishingType.Event,
+        page.items.map((event) => event.id as string)
+      )
+    ])
+    return page.map((event) => ({
+      ...EventSummaryResponse.from(event),
+      ...approval(event),
+      schedule: schedules(event.id as string)
+    }))
   }
 
   /** The members to pick speakers from. Contact details are left out. */

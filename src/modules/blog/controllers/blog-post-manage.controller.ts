@@ -3,6 +3,8 @@ import { minutes, Throttle } from '@nestjs/throttler'
 import { ApprovalType } from '../../approval/approval.types'
 import { readApprovals, type RecordApproval } from '../../approval/record-approval'
 import { ApprovalService } from '../../approval/services/approval.service'
+import { PublishingType, type RecordSchedule } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
 import { Paginated } from '@app/common/pagination/pagination'
@@ -20,16 +22,27 @@ import { BlogPostService } from '../services/blog-post.service'
 export class BlogPostManageController {
   constructor(
     private readonly postService: BlogPostService,
-    private readonly approvals: ApprovalService
+    private readonly approvals: ApprovalService,
+    private readonly publishing: PublishingService
   ) {}
 
   @Get()
   async list(
     @Query() query: ManageBlogPostQueryDto
-  ): Promise<Paginated<BlogPostSummaryResponse & RecordApproval>> {
+  ): Promise<Paginated<BlogPostSummaryResponse & RecordApproval & { schedule: RecordSchedule | null }>> {
     const page = await this.postService.findPage(query)
-    const approval = await readApprovals(this.approvals, ApprovalType.Blog, page.items)
-    return page.map((post) => ({ ...BlogPostSummaryResponse.from(post), ...approval(post) }))
+    const [approval, schedules] = await Promise.all([
+      readApprovals(this.approvals, ApprovalType.Blog, page.items),
+      this.publishing.readSchedules(
+        PublishingType.Blog,
+        page.items.map((post) => post.id as string)
+      )
+    ])
+    return page.map((post) => ({
+      ...BlogPostSummaryResponse.from(post),
+      ...approval(post),
+      schedule: schedules(post.id as string)
+    }))
   }
 
   /** Every matching post with its content, unpaged, for a spreadsheet. */

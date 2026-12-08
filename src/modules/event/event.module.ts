@@ -13,6 +13,7 @@ import { EventSpeakerService } from './services/event-speaker.service'
 import { EventService } from './services/event.service'
 
 import { ApprovalModule } from '../approval/approval.module'
+import { PublishingModule } from '../publishing/publishing.module'
 
 import { EventPortalController } from './controllers/event-portal.controller'
 
@@ -21,6 +22,7 @@ import { EventPortalService } from './services/event-portal.service'
 @Module({
   imports: [
     ApprovalModule,
+    PublishingModule,
     MediaModule,
     MemberModule,
     MongooseModule.forFeature([

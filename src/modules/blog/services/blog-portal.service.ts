@@ -7,6 +7,8 @@ import { ApprovalType } from '../../approval/approval.types'
 import { OwnedContent } from '../../approval/owned-content'
 import { ApprovalService } from '../../approval/services/approval.service'
 import { MemberService } from '../../member/services/member.service'
+import { PublishingType } from '../../publishing/publishing.types'
+import { PublishingService } from '../../publishing/services/publishing.service'
 import { BLOG_PERMISSIONS } from '../blog.permissions'
 import { CreateOwnBlogPostDto, UpdateOwnBlogPostDto } from '../dto/blog-portal.dto'
 import { MEMBER_NEWS_CATEGORY_ID } from '../schemas/blog-category.schema'
@@ -22,10 +24,12 @@ export class BlogPortalService implements OnModuleInit {
     @InjectModel(BlogPost.name) private readonly model: Model<BlogPost>,
     private readonly posts: BlogPostService,
     private readonly members: MemberService,
-    private readonly approvals: ApprovalService
+    private readonly approvals: ApprovalService,
+    private readonly publishing: PublishingService
   ) {}
 
   onModuleInit() {
+    this.publishing.registerOwner(PublishingType.Blog, (userId, id) => this.owned.checkApproved(userId, id))
     this.owned = new OwnedContent<BlogPost>(this.model, this.members, this.approvals, {
       type: ApprovalType.Blog,
       permission: BLOG_PERMISSIONS.Manage,
@@ -62,8 +66,10 @@ export class BlogPortalService implements OnModuleInit {
     return this.owned.change(userId, id, () => this.posts.update(id, dto))
   }
 
-  setVisibility(userId: string, id: string, isPublished: boolean): Promise<BlogPostDocument> {
-    return this.owned.setVisibility(userId, id, isPublished)
+  async setVisibility(userId: string, id: string, isPublished: boolean): Promise<BlogPostDocument> {
+    const record = await this.owned.setVisibility(userId, id, isPublished)
+    await this.posts.statusChangedByHand(id, record.status)
+    return record
   }
 
   delete(userId: string, id: string): Promise<void> {
