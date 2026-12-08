@@ -1,17 +1,23 @@
 import { Type } from 'class-transformer'
-import { IsDate, IsIn, IsMongoId, IsOptional } from 'class-validator'
+import { IsDate, IsIn, IsMongoId, IsOptional, MinDate } from 'class-validator'
 import { ListQueryDto } from '@app/common/pagination/pagination'
 import { PublishingStatus, PublishingType } from '../publishing.types'
+
+const FUTURE_ONLY = 'The time must be in the future'
+
+/** A time after now, read when the request is validated. */
+const IsFutureDate = () => MinDate(() => new Date(), { message: FUTURE_ONLY })
 
 export class CreatePublishingScheduleDto {
   @IsIn(Object.values(PublishingType)) type: PublishingType
   @IsMongoId() targetId: string
   /** ISO time; must be in the future. */
-  @Type(() => Date) @IsDate() runAt: Date
+  @Type(() => Date) @IsDate() @IsFutureDate() runAt: Date
 }
 
 export class UpdatePublishingScheduleDto {
-  @Type(() => Date) @IsDate() runAt: Date
+  /** ISO time; must be in the future. */
+  @Type(() => Date) @IsDate() @IsFutureDate() runAt: Date
 }
 
 export class PublishingScheduleQueryDto extends ListQueryDto {
