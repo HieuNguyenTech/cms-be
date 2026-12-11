@@ -29,6 +29,12 @@ import { MemberAttachmentStorage } from './member-attachment.storage'
 /** How many members of the same branch a profile lists. */
 const RELATED_LIMIT = 3
 
+/** The digits of a phone number, matched whatever separates them. */
+function phonePattern(phone: string): RegExp | undefined {
+  const digits = phone.replace(/\D/g, '')
+  return digits ? new RegExp(`^\\D*${digits.split('').join('\\D*')}\\D*$`) : undefined
+}
+
 @Injectable()
 export class MemberService implements OnApplicationBootstrap {
   private readonly deletions: ((memberId: string) => Promise<void>)[] = []
@@ -116,6 +122,7 @@ export class MemberService implements OnApplicationBootstrap {
 
   /** Receives an application. It does not create an account. */
   async apply(dto: CreateMemberApplicationDto): Promise<MemberDocument> {
+    await this.assertUnique({ email: dto.email, phone: dto.phone })
     const attachments = await this.storage.save(dto.attachments, MAX_ATTACHMENTS_SIZE)
     const organization = dto.applicantType === ApplicantType.Organization
     try {
@@ -143,9 +150,7 @@ export class MemberService implements OnApplicationBootstrap {
     const email = dto.email.toLowerCase()
     // One at a time per email, so that sending the form twice does not add two members.
     const { id } = await this.cache.withLock(`member-email:${email}`, async () => {
-      if (await this.memberModel.exists({ email, status: MemberStatus.Approved })) {
-        throw new ConflictException('A member with this email already exists')
-      }
+      await this.assertUnique({ email, phone: dto.phone })
       const organization = dto.applicantType === ApplicantType.Organization
       return this.memberModel.create({
         ...dto,
@@ -236,11 +241,12 @@ export class MemberService implements OnApplicationBootstrap {
         // The email is the login of the account.
         if (member.userId)
           throw new BadRequestException('The email of a member with an account cannot change')
-        if (
-          await this.memberModel.exists({ email, status: MemberStatus.Approved, _id: { $ne: member._id } })
-        ) {
-          throw new ConflictException('A member with this email already exists')
-        }
+        await this.assertUnique({ email }, member._id)
+      }
+      if (dto.phone && dto.phone !== member.phone) await this.assertUnique({ phone: dto.phone }, member._id)
+      // A refused application taken up again must not share them with one sent since.
+      if (member.status === MemberStatus.Rejected && dto.status && dto.status !== MemberStatus.Rejected) {
+        await this.assertUnique({ email: email ?? member.email, phone: dto.phone ?? member.phone }, member._id)
       }
       const wasApproved = member.status === MemberStatus.Approved
       const wasRejected = member.status === MemberStatus.Rejected
@@ -287,6 +293,25 @@ export class MemberService implements OnApplicationBootstrap {
       await member.deleteOne()
       await this.storage.remove(member.attachments)
     })
+  }
+
+  /**
+   * An email or a phone number belongs to one application or member at a time. A refused
+   * application frees them, so the applicant can apply again.
+   */
+  private async assertUnique(
+    { email, phone }: { email?: string; phone?: string },
+    exceptId?: unknown
+  ): Promise<void> {
+    const others: FilterQuery<Member> = { status: { $ne: MemberStatus.Rejected } }
+    if (exceptId) others._id = { $ne: exceptId }
+    if (email && (await this.memberModel.exists({ ...others, email: email.trim().toLowerCase() }))) {
+      throw new ConflictException('A member or an application with this email already exists')
+    }
+    const pattern = phone ? phonePattern(phone) : undefined
+    if (pattern && (await this.memberModel.exists({ ...others, phone: pattern }))) {
+      throw new ConflictException('A member or an application with this phone number already exists')
+    }
   }
 
   /** Changes to one member run one at a time, so an account is never opened twice. */
