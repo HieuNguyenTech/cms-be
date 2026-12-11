@@ -5,6 +5,23 @@ import { LocalizedText, LocalizedTextSchema } from '../../association/schemas/lo
 /** The category of what members write. The id never changes; the name and the slug may. */
 export const MEMBER_NEWS_CATEGORY_ID = '000000000000000000000001'
 
+/** The category of the science and technology reports and articles, shown in that menu. Fixed like the one above. */
+export const SCIENCE_ARTICLES_CATEGORY_ID = '000000000000000000000002'
+
+/** The categories the system creates and needs: they cannot be deleted. */
+export const SYSTEM_CATEGORIES = [
+  {
+    _id: MEMBER_NEWS_CATEGORY_ID,
+    name: { vi: 'Tin hội viên', en: 'Member news' },
+    slug: { vi: 'tin-hoi-vien', en: 'member-news' }
+  },
+  {
+    _id: SCIENCE_ARTICLES_CATEGORY_ID,
+    name: { vi: 'Báo cáo, bài viết KHCN', en: 'S&T reports and articles' },
+    slug: { vi: 'bao-cao-bai-viet-khcn', en: 'st-reports-and-articles' }
+  }
+]
+
 @Schema({ timestamps: true, versionKey: false })
 export class BlogCategory {
   @Prop({ type: LocalizedTextSchema, required: true })
