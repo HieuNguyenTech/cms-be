@@ -26,6 +26,9 @@ export interface SiteSettings {
   copyright?: LocalizedValue
   description?: LocalizedValue
   logoUrl?: string
+  termsUrl?: string
+  privacyUrl?: string
+  applicationFormUrl?: string
   facebookUrl?: string
   youtubeUrl?: string
   socialLinks?: { icon: string; url: string }[]
