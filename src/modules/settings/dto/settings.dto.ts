@@ -76,6 +76,11 @@ export class SiteSettingsDto {
   @Localized() copyright?: LocalizedValueDto
   @Localized() description?: LocalizedValueDto
   @Url() logoUrl?: string
+  /** Files the footer opens: terms of use and privacy policy. */
+  @Url() termsUrl?: string
+  @Url() privacyUrl?: string
+  /** Application form members download on the join page. */
+  @Url() applicationFormUrl?: string
   @Url() facebookUrl?: string
   @Url() youtubeUrl?: string
 
