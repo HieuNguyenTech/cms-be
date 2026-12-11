@@ -33,7 +33,9 @@ export enum MemberAccount {
 export enum InvitationStatus {
   Sent = 'sent',
   Failed = 'failed',
-  NotConfigured = 'not_configured'
+  NotConfigured = 'not_configured',
+  /** No mail: the account has the default password of MEMBER_DEFAULT_PASSWORD. */
+  DefaultPassword = 'default_password'
 }
 
 /** One text per website language. Older profiles hold a plain string, read as Vietnamese. */
