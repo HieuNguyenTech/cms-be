@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { BadRequestException, Injectable, Logger } from '@nestjs/common'
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common'
+import { APP_CONFIG, AppConfig } from '@app/config/app-config'
 import { MailService } from '@app/core/mail/mail.service'
 import { SettingsService } from '../../settings/services/settings.service'
 import { MEMBER_ROLE_SLUG } from '../../role/schemas/role.schema'
@@ -26,8 +27,14 @@ export class MemberAccountService {
     private readonly userService: UserService,
     private readonly mailService: MailService,
     private readonly settingsService: SettingsService,
-    private readonly roleService: RoleService
+    private readonly roleService: RoleService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig
   ) {}
+
+  /** MEMBER_DEFAULT_PASSWORD: one password for every account, given out by the office, no mail. */
+  private get defaultPassword(): string | undefined {
+    return this.config.memberDefaultPassword
+  }
 
   /**
    * For a member who was just approved. Creates the account and sends its password, once. Without
@@ -39,7 +46,7 @@ export class MemberAccountService {
       return
     }
 
-    const password = temporaryPassword()
+    const password = this.defaultPassword ?? temporaryPassword()
     const user = await this.userService.createMemberAccount(
       member.email,
       member.name,
@@ -52,15 +59,30 @@ export class MemberAccountService {
     }
     member.userId = user._id
     member.account = MemberAccount.Created
+    if (this.defaultPassword) member.invitationStatus = InvitationStatus.DefaultPassword
     // Saved before the mail goes out: the account must be known even if sending it fails.
     await member.save()
-    if (invite) await this.invite(member, password)
+    if (invite && !this.defaultPassword) await this.invite(member, password)
   }
 
   /** Sends a new password, for an invitation that did not arrive. */
   async resend(member: MemberDocument): Promise<void> {
     if (member.status !== MemberStatus.Approved || !member.userId) {
       throw new BadRequestException('This member has no account to send')
+    }
+    // With a default password there is nothing to mail: the password is set back to it.
+    if (this.defaultPassword) {
+      if (
+        !(await this.userService.resetMemberPassword(
+          member.userId.toString(),
+          await this.roleId(),
+          this.defaultPassword
+        ))
+      ) {
+        throw new BadRequestException('Manage this account on the users page')
+      }
+      member.invitationStatus = InvitationStatus.DefaultPassword
+      return
     }
     // The old password stays valid while there is no way to send the new one.
     if (!(await this.mailService.isConfigured())) {

@@ -14,6 +14,8 @@ export interface AppConfig {
   mail?: { host: string; port: number; user?: string; password?: string; from: string }
   /** Where members sign in, written in their invitation. */
   loginUrl: string
+  /** When set, every new member account gets this password and no password mail is sent. */
+  memberDefaultPassword?: string
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG')
@@ -63,7 +65,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           from: env.MAIL_FROM?.trim() || env.SMTP_USER?.trim() || ''
         }
       : undefined,
-    loginUrl: env.LOGIN_URL?.trim() || 'http://localhost:3000/vi/dang-nhap'
+    loginUrl: env.LOGIN_URL?.trim() || 'http://localhost:3000/vi/dang-nhap',
+    memberDefaultPassword: env.MEMBER_DEFAULT_PASSWORD || undefined
   }
 
   if (config.jwtSecret && config.jwtSecret.length < 32) {
