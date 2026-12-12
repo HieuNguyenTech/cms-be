@@ -1,4 +1,4 @@
-import { LogoDocument } from '../schemas/logo.schema'
+import { LogoDocument, LogoKind } from '../schemas/logo.schema'
 
 export class LogoResponse {
   id: string
@@ -6,6 +6,7 @@ export class LogoResponse {
   imageUrl: string
   linkUrl: string | null
   order: number
+  kind: LogoKind
 
   static from(logo: LogoDocument): LogoResponse {
     return {
@@ -13,7 +14,8 @@ export class LogoResponse {
       name: logo.name,
       imageUrl: logo.imageUrl,
       linkUrl: logo.linkUrl ?? null,
-      order: logo.order
+      order: logo.order,
+      kind: logo.kind ?? 'carousel'
     }
   }
 }

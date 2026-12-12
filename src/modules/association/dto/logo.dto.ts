@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer'
-import { IsInt, IsNotEmpty, IsString, IsUrl, Max, MaxLength, Min, ValidateIf } from 'class-validator'
+import { IsIn, IsInt, IsNotEmpty, IsString, IsUrl, Max, MaxLength, Min, ValidateIf } from 'class-validator'
+import { LOGO_KINDS, LogoKind } from '../schemas/logo.schema'
 import { IsOmittable } from '@app/common/validation/is-omittable.decorator'
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
@@ -29,6 +30,10 @@ export class CreateLogoDto {
   @Min(0)
   @Max(100000)
   order?: number
+
+  @IsOmittable()
+  @IsIn(LOGO_KINDS)
+  kind?: LogoKind
 }
 
 export class UpdateLogoDto {
@@ -57,4 +62,8 @@ export class UpdateLogoDto {
   @Min(0)
   @Max(100000)
   order?: number
+
+  @IsOmittable()
+  @IsIn(LOGO_KINDS)
+  kind?: LogoKind
 }

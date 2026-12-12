@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
 import { MediaService } from '@app/modules/media/services/media.service'
 import { CreateLogoDto, UpdateLogoDto } from '../dto/logo.dto'
-import { Logo, LogoDocument } from '../schemas/logo.schema'
+import { Logo, LogoDocument, LogoKind } from '../schemas/logo.schema'
 
 @Injectable()
 export class LogoService {
@@ -12,8 +12,10 @@ export class LogoService {
     private readonly mediaService: MediaService
   ) {}
 
-  findAll(): Promise<LogoDocument[]> {
-    return this.logoModel.find().sort({ order: 1, createdAt: 1, _id: 1 }).exec()
+  /** Logos saved before `kind` existed have none, so they count as carousel logos. */
+  findAll(kind?: LogoKind): Promise<LogoDocument[]> {
+    const filter = kind === 'link' ? { kind: 'link' } : kind === 'carousel' ? { kind: { $ne: 'link' } } : {}
+    return this.logoModel.find(filter).sort({ order: 1, createdAt: 1, _id: 1 }).exec()
   }
 
   async findById(id: string): Promise<LogoDocument> {

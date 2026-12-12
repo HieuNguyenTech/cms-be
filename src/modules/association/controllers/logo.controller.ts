@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { Public } from '@app/common/decorators/public.decorator'
 import { RequirePermissions } from '@app/common/decorators/require-permissions.decorator'
@@ -6,6 +6,7 @@ import { ParseObjectIdPipe } from '@app/common/validation/parse-object-id.pipe'
 import { ASSOCIATION_PERMISSIONS } from '../association.permissions'
 import { CreateLogoDto, UpdateLogoDto } from '../dto/logo.dto'
 import { LogoResponse } from '../dto/logo.response'
+import { LogoKind } from '../schemas/logo.schema'
 import { LogoService } from '../services/logo.service'
 
 @ApiTags('association')
@@ -15,8 +16,9 @@ export class LogoController {
 
   @Public()
   @Get()
-  async list(): Promise<LogoResponse[]> {
-    return (await this.logoService.findAll()).map(LogoResponse.from)
+  async list(@Query('kind') kind?: string): Promise<LogoResponse[]> {
+    const filter = kind === 'link' || kind === 'carousel' ? (kind as LogoKind) : undefined
+    return (await this.logoService.findAll(filter)).map(LogoResponse.from)
   }
 
   @Public()
