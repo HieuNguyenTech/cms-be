@@ -5,7 +5,7 @@ import { paginate } from '@app/common/pagination/paginate'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
 import { rejectDuplicate } from '@app/common/database/duplicate-key'
 import { CreateBlogCategoryDto, UpdateBlogCategoryDto } from '../dto/blog-category.dto'
-import { BlogCategory, BlogCategoryDocument, MEMBER_NEWS_CATEGORY_ID } from '../schemas/blog-category.schema'
+import { BlogCategory, BlogCategoryDocument, SYSTEM_CATEGORIES } from '../schemas/blog-category.schema'
 import { BlogPost } from '../schemas/blog-post.schema'
 
 const DUPLICATE_SLUG = 'A category with this slug already exists'
@@ -21,7 +21,7 @@ export class BlogCategoryService implements OnModuleInit {
 
   async onModuleInit() {
     await this.categoryModel.init() // make sure unique indexes exist before the first write
-    await this.ensureMemberNews()
+    for (const category of SYSTEM_CATEGORIES) await this.ensureSystemCategory(category)
   }
 
   findAll(): Promise<BlogCategoryDocument[]> {
@@ -54,7 +54,7 @@ export class BlogCategoryService implements OnModuleInit {
 
   async delete(id: string): Promise<void> {
     const category = await this.findById(id)
-    if (category.id === MEMBER_NEWS_CATEGORY_ID) {
+    if (SYSTEM_CATEGORIES.some((item) => item._id === category.id)) {
       throw new ConflictException('This category is required by the system')
     }
     if (await this.postModel.exists({ categoryId: category._id })) {
@@ -63,25 +63,16 @@ export class BlogCategoryService implements OnModuleInit {
     await category.deleteOne()
   }
 
-  /** Creates the category of member posts once. Later changes by the office are kept. */
-  private async ensureMemberNews() {
+  /** Creates a category the system needs once. Later changes by the office are kept. */
+  private async ensureSystemCategory({ _id, name, slug }: (typeof SYSTEM_CATEGORIES)[number]) {
     try {
-      await this.categoryModel.updateOne(
-        { _id: MEMBER_NEWS_CATEGORY_ID },
-        {
-          $setOnInsert: {
-            name: { vi: 'Tin hội viên', en: 'Member news' },
-            slug: { vi: 'tin-hoi-vien', en: 'member-news' }
-          }
-        },
-        { upsert: true }
-      )
+      await this.categoryModel.updateOne({ _id }, { $setOnInsert: { name, slug } }, { upsert: true })
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error
       // Another instance created it first, or another category holds the slug.
-      if (await this.categoryModel.exists({ _id: MEMBER_NEWS_CATEGORY_ID })) return
+      if (await this.categoryModel.exists({ _id })) return
       this.logger.error(
-        'The member news category was not created: another category uses the slug "tin-hoi-vien" or "member-news". Members cannot write posts until it is renamed and the app restarted.'
+        `The category "${name.vi}" was not created: another category uses the slug "${slug.vi}" or "${slug.en}". Rename that one and restart the app.`
       )
     }
   }
