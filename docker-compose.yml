@@ -11,9 +11,26 @@ services:
       MEDIA_ROOT: /app/uploads
     volumes: ['media-data:/app/uploads']
     ports: ['8000:8000']
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+
+      # HTTPS API
+      - traefik.http.routers.cms-api.rule=Host(`api.dev.vietnamseed.com.vn`)
+      - traefik.http.routers.cms-api.entrypoints=websecure
+      - traefik.http.routers.cms-api.tls=true
+      - traefik.http.routers.cms-api.tls.certresolver=letsencrypt
+      - traefik.http.services.cms-api.loadbalancer.server.port=8000
+
+      # HTTP -> HTTPS
+      - traefik.http.routers.cms-api-http.rule=Host(`api.dev.vietnamseed.com.vn`)
+      - traefik.http.routers.cms-api-http.entrypoints=web
+      - traefik.http.routers.cms-api-http.middlewares=cms-api-redirect-to-https
+      - traefik.http.middlewares.cms-api-redirect-to-https.redirectscheme.scheme=https
     networks:
       - default
       - cms-be_default
+      - proxy
     depends_on:
       mongo:
         condition: service_healthy
@@ -60,3 +77,6 @@ networks:
   cms-be_default:
     external: true
     name: cms-be_default
+  proxy:
+    external: true
+    name: proxy
