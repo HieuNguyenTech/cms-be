@@ -244,6 +244,10 @@ export class MemberService implements OnApplicationBootstrap {
         await this.assertUnique({ email }, member._id)
         await this.accounts.changeEmail(member, email)
       }
+      if (dto.slug && dto.slug !== member.slug) {
+        const duplicate = await this.memberModel.exists({ slug: dto.slug, _id: { $ne: member._id } })
+        if (duplicate) throw new ConflictException('A member with this slug already exists')
+      }
       if (dto.phone && dto.phone !== member.phone) await this.assertUnique({ phone: dto.phone }, member._id)
       // A refused application taken up again must not share them with one sent since.
       if (member.status === MemberStatus.Rejected && dto.status && dto.status !== MemberStatus.Rejected) {

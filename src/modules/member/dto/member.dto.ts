@@ -15,6 +15,7 @@ import {
   Length,
   Max,
   MaxLength,
+  Matches,
   Min,
   ValidateIf,
   ValidateNested
@@ -91,6 +92,7 @@ export class UpdateMemberDto {
   /** Mailed to the applicant. Read only when the status changes to `rejected`. */
   @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(2000) rejectionReason?: string
   @IsOmittable() @Transform(trim) @IsString() @Length(1, 200) name?: string
+  @IsOmittable() @Transform(trimToUndefined) @IsString() @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) slug?: string
   /** Changing this also changes the login email for a member-owned account. */
   @IsOmittable() @Transform(trim) @IsEmail() @MaxLength(254) email?: string
   @IsOmittable() @Transform(trim) @IsString() @Length(1, 30) phone?: string
