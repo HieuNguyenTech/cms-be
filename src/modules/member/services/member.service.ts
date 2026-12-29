@@ -29,6 +29,28 @@ import { MemberAttachmentStorage } from './member-attachment.storage'
 /** How many members of the same branch a profile lists. */
 const RELATED_LIMIT = 3
 
+const toSlug = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+async function uniqueSlug(model: Model<Member>, name: string, exceptId?: unknown): Promise<string> {
+  const base = toSlug(name) || 'hoi-vien'
+  const filter: FilterQuery<Member> = { slug: { $regex: `^${base}(?:-\\d+)?$` } }
+  if (exceptId) filter._id = { $ne: exceptId }
+  const existing = await model.find(filter, { slug: 1 }).lean().exec()
+  const used = new Set(existing.map((item) => item.slug).filter(Boolean))
+  if (!used.has(base)) return base
+  let suffix = 2
+  while (used.has(`${base}-${suffix}`)) suffix += 1
+  return `${base}-${suffix}`
+}
+
 /** The digits of a phone number, matched whatever separates them. */
 function phonePattern(phone: string): RegExp | undefined {
   const digits = phone.replace(/\D/g, '')
@@ -126,6 +148,7 @@ export class MemberService implements OnApplicationBootstrap {
   /** Receives an application. It does not create an account. */
   async apply(dto: CreateMemberApplicationDto): Promise<MemberDocument> {
     await this.assertUnique({ email: dto.email, phone: dto.phone })
+    const slug = await uniqueSlug(this.memberModel, dto.name)
     const attachments = await this.storage.save(dto.attachments, MAX_ATTACHMENTS_SIZE)
     const organization = dto.applicantType === ApplicantType.Organization
     try {
@@ -133,6 +156,7 @@ export class MemberService implements OnApplicationBootstrap {
       return await this.memberModel.create({
         applicantType: dto.applicantType,
         name: dto.name,
+        slug,
         taxCode: organization ? dto.taxCode : undefined,
         position: dto.position,
         email: dto.email,
@@ -155,8 +179,10 @@ export class MemberService implements OnApplicationBootstrap {
     const { id } = await this.cache.withLock(`member-email:${email}`, async () => {
       await this.assertUnique({ email, phone: dto.phone })
       const organization = dto.applicantType === ApplicantType.Organization
+      const slug = await uniqueSlug(this.memberModel, dto.name)
       return this.memberModel.create({
         ...dto,
+        slug,
         taxCode: organization ? dto.taxCode : undefined,
         status: MemberStatus.Approved,
         approvedAt: new Date()
