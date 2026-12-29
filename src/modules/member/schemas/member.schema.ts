@@ -90,6 +90,9 @@ export class Member {
   @Prop({ required: true, trim: true, maxlength: 200 })
   name: string
 
+  @Prop({ trim: true, lowercase: true, unique: true, sparse: true, index: true })
+  slug?: string
+
   /** Organisations only. */
   @Prop({ trim: true, maxlength: 20 }) taxCode?: string
   /** Only on older applications; the representatives are now in `profile`. */

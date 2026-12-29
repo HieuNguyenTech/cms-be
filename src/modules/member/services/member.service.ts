@@ -7,6 +7,7 @@ import {
 import { instanceToPlain } from 'class-transformer'
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, Model } from 'mongoose'
+import { Types } from 'mongoose'
 import { CacheService } from '@app/core/cache/cache.service'
 import { paginate } from '@app/common/pagination/paginate'
 import { ListQueryDto, Paginated } from '@app/common/pagination/pagination'
@@ -75,9 +76,12 @@ export class MemberService implements OnApplicationBootstrap {
   }
 
   /** An organisation that is a member: the ones with a page on the website. */
-  async findPublic(id: string): Promise<MemberDocument> {
+  async findPublic(identifier: string): Promise<MemberDocument> {
+    const filter = Types.ObjectId.isValid(identifier)
+      ? { $or: [{ slug: identifier.toLowerCase() }, { _id: identifier }] }
+      : { slug: identifier.toLowerCase() }
     const member = await this.memberModel
-      .findOne({ _id: id, status: MemberStatus.Approved, applicantType: ApplicantType.Organization })
+      .findOne({ ...filter, status: MemberStatus.Approved, applicantType: ApplicantType.Organization })
       .exec()
     if (!member) throw new NotFoundException('Member not found')
     return member

@@ -58,7 +58,7 @@ export class MemberController {
 
   @Public()
   @Get('directory/:id')
-  async profile(@Param('id', ParseObjectIdPipe) id: string): Promise<PublicProfileResponse> {
+  async profile(@Param('id') id: string): Promise<PublicProfileResponse> {
     const member = await this.memberService.findPublic(id)
     return PublicProfileResponse.from(member, await this.memberService.findRelated(member))
   }

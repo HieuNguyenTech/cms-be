@@ -22,6 +22,7 @@ export class MemberApplicationResponse {
 /** The public directory: no contact details, tax code or files. */
 export class MemberDirectoryResponse {
   id: string
+  slug?: string
   name: string
   province?: string
   field?: MemberField
@@ -38,6 +39,7 @@ export class MemberDirectoryResponse {
   static from(member: MemberDocument): MemberDirectoryResponse {
     return {
       id: member.id,
+      slug: member.slug,
       name: member.name,
       province: member.province,
       field: member.field,

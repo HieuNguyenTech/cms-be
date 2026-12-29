@@ -90,17 +90,19 @@ export const joinedYear = (member: MemberDocument) => member.joinedYear ?? membe
 
 export class RelatedMemberResponse {
   id: string
+  slug?: string
   name: string
   province?: string
 
   static from(member: MemberDocument): RelatedMemberResponse {
-    return { id: member.id, name: member.name, province: member.province }
+    return { id: member.id, slug: member.slug, name: member.name, province: member.province }
   }
 }
 
 /** The page of a member on the website. Contact details are the ones the member chose to show. */
 export class PublicProfileResponse {
   id: string
+  slug?: string
   name: string
   taxCode?: string
   province?: string
@@ -114,6 +116,7 @@ export class PublicProfileResponse {
   static from(member: MemberDocument, related: MemberDocument[]): PublicProfileResponse {
     return {
       id: member.id,
+      slug: member.slug,
       name: member.name,
       taxCode: member.taxCode,
       province: member.province,
