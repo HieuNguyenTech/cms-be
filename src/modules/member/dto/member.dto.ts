@@ -91,7 +91,7 @@ export class UpdateMemberDto {
   /** Mailed to the applicant. Read only when the status changes to `rejected`. */
   @Transform(trimToUndefined) @IsOptional() @IsString() @MaxLength(2000) rejectionReason?: string
   @IsOmittable() @Transform(trim) @IsString() @Length(1, 200) name?: string
-  /** Cannot change once an account was opened with it. */
+  /** Changing this also changes the login email for a member-owned account. */
   @IsOmittable() @Transform(trim) @IsEmail() @MaxLength(254) email?: string
   @IsOmittable() @Transform(trim) @IsString() @Length(1, 30) phone?: string
   /** An empty text erases what was saved. */

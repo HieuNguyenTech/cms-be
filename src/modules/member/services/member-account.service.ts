@@ -134,6 +134,11 @@ export class MemberAccountService {
     await this.userService.setMemberAccountDisabled(member.userId.toString(), await this.roleId(), true)
   }
 
+  async changeEmail(member: MemberDocument, email: string): Promise<void> {
+    if (!member.userId || member.account !== MemberAccount.Created) return
+    await this.userService.changeMemberEmail(member.userId.toString(), await this.roleId(), email)
+  }
+
   async delete(member: MemberDocument): Promise<void> {
     if (!member.userId) return
     await this.userService.deleteMemberAccount(member.userId.toString(), await this.roleId())

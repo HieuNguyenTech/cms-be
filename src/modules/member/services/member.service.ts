@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -238,10 +237,8 @@ export class MemberService implements OnApplicationBootstrap {
     return this.locked(id, async (member) => {
       const email = dto.email?.toLowerCase()
       if (email && email !== member.email) {
-        // The email is the login of the account.
-        if (member.userId)
-          throw new BadRequestException('The email of a member with an account cannot change')
         await this.assertUnique({ email }, member._id)
+        await this.accounts.changeEmail(member, email)
       }
       if (dto.phone && dto.phone !== member.phone) await this.assertUnique({ phone: dto.phone }, member._id)
       // A refused application taken up again must not share them with one sent since.

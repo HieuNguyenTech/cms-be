@@ -169,6 +169,20 @@ export class UserService implements OnModuleInit {
     })
   }
 
+  /** Changes the login email of an account owned only by the member role. */
+  changeMemberEmail(id: string, roleId: string, email: string): Promise<void> {
+    return this.cache.withLock(ACCESS_CONTROL_LOCK, async () => {
+      const normalized = email.trim().toLowerCase()
+      const duplicate = await this.userModel.exists({ email: normalized, _id: { $ne: id } })
+      if (duplicate) throw new ConflictException('A user with this email already exists')
+
+      const user = await this.userModel.findOne(onlyMember(id, roleId)).exec()
+      if (!user) throw new ForbiddenException('Manage this account on the users page')
+      user.email = normalized
+      await user.save()
+    })
+  }
+
   deleteMemberAccount(id: string, roleId: string): Promise<void> {
     return this.cache.withLock(ACCESS_CONTROL_LOCK, async () => {
       await this.userModel.deleteOne(onlyMember(id, roleId)).exec()
