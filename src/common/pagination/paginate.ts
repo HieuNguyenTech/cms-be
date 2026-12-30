@@ -48,13 +48,19 @@ export function searchPattern(search: string): RegExp {
 }
 
 /** Narrows `filter` to the records where one of `fields` contains `search`. */
+/** Exact accented whole-word match, case-insensitive. */
+function exactSearchPattern(search: string): RegExp {
+  const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\p{L}])${escaped}(?=$|[^\\p{L}])`, 'iu')
+}
+
 export function withSearch<T>(
   filter: FilterQuery<T>,
   search: string | undefined,
   fields: readonly string[]
 ): FilterQuery<T> {
   if (!search) return filter
-  const pattern = searchPattern(search)
+  const pattern = exactSearchPattern(search)
   // Under `$and`, so that an `$or` of the filter itself is kept.
   return { $and: [filter, { $or: fields.map((field) => ({ [field]: pattern })) }] } as FilterQuery<T>
 }
